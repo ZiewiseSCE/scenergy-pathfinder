@@ -1,4 +1,4 @@
-/* The license owns the workspace; its one registered browser proves access. */
+/* The license owns the workspace; one of its registered browsers proves access. */
 (function(){'use strict';
   const api='https://pathfinder-api.ziewise.com';
   const legacy=['spf_token','sp_license','license_key','licenseKey','lic_key','sce_license','pathfinder_license','solar_license','scenergy_license','spf_fp','sp_key_bound','pf_account_session','solbi_token'];
@@ -21,7 +21,7 @@
     const account=document.createElement('details');account.className='license-account';
     const summary=document.createElement('summary');summary.textContent='계정';summary.setAttribute('aria-label','계정 메뉴');
     const panel=document.createElement('div');panel.className='license-account-panel';
-    const label=document.createElement('p');label.textContent='등록 브라우저 · '+(window.PFDevice?.label()||'이 브라우저');label.title='LIC당 브라우저 1개. 브라우저 변경은 관리자 리셋 후 가능합니다.';
+    const label=document.createElement('p');label.textContent='등록 브라우저 · '+(window.PFDevice?.label()||'이 브라우저');label.title='LIC 하나에 브라우저 3개까지 기억합니다. 등록한 PC의 다른 브라우저는 바로 등록되고, 다른 PC는 12시간 사용이 없으면 자동으로 옮겨집니다.';
     const button=document.createElement('button');button.type='button';button.textContent='로그아웃';button.title='현재 LIC 인증 종료';button.onclick=logout;
     panel.append(label,button);account.append(summary,panel);host.append(account);
     document.addEventListener('click',e=>{if(!account.contains(e.target))account.open=false;});
