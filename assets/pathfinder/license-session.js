@@ -21,7 +21,7 @@
     const account=document.createElement('details');account.className='license-account';
     const summary=document.createElement('summary');summary.textContent='계정';summary.setAttribute('aria-label','계정 메뉴');
     const panel=document.createElement('div');panel.className='license-account-panel';
-    const label=document.createElement('p');label.textContent='등록 브라우저 · '+(window.PFDevice?.label()||'이 브라우저');label.title='LIC 하나에 브라우저 3개까지 기억합니다. 같은 PC의 다른 브라우저는 바로 등록되고, 다른 곳은 12시간 사용이 없으면 자동으로 옮겨집니다.';
+    const label=document.createElement('p');label.textContent='등록 브라우저 · '+(window.PFDevice?.label()||'이 브라우저');label.title='LIC 하나에 브라우저 3개까지 기억합니다. 등록한 PC의 다른 브라우저는 바로 등록되고, 다른 PC는 12시간 사용이 없으면 자동으로 옮겨집니다.';
     const button=document.createElement('button');button.type='button';button.textContent='로그아웃';button.title='현재 LIC 인증 종료';button.onclick=logout;
     panel.append(label,button);account.append(summary,panel);host.append(account);
     document.addEventListener('click',e=>{if(!account.contains(e.target))account.open=false;});

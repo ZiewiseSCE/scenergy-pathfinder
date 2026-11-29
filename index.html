@@ -73,9 +73,9 @@
     @media(prefers-reduced-motion:reduce){.pf-login *{transition:none!important}}
   </style>
 
-<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=ee98165f7f5d7845"/>
-<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=ee98165f7f5d7845"/>
-<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=ee98165f7f5d7845"/>
+<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=f07055ca9adb5d6b"/>
+<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=f07055ca9adb5d6b"/>
+<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=f07055ca9adb5d6b"/>
 </head>
 <body class="pf-family pf-actions pf-login">
   <main class="entry-shell">
@@ -136,8 +136,8 @@
         <p id="msg" role="status" aria-live="polite">새 접속 시 키를 입력하세요. 현재 탭에서는 작업 중 로그인이 유지됩니다.</p>
         <div class="login-help" id="licenseHelp">
           <h3><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7"/><path d="M10 9v4M10 6.5v.5"/></svg>라이선스 이용 안내</h3>
-          <p>LIC 하나는 한 곳에서 사용합니다. 한 번 등록한 PC에서는 계속 쓸 수 있고, PC·태블릿은 각각 발급받은 LIC로 로그인하세요.</p>
-          <p>브라우저 데이터를 지웠거나 같은 PC의 다른 브라우저(Edge·Chrome)를 쓰면 키를 다시 입력할 때 자동으로 등록됩니다. 다른 곳에서는 기존 사용처에서 12시간 사용이 없으면 자동으로 옮겨지고, 급하면 관리자에게 기기 리셋을 요청하세요.</p>
+          <p>LIC 하나는 PC 한 대에서 사용합니다. 한 번 등록한 PC는 사무실·외부 어디서 접속하든 계속 쓸 수 있고, PC·태블릿은 각각 발급받은 LIC로 로그인하세요.</p>
+          <p>브라우저 데이터를 지웠거나 그 PC의 다른 브라우저(Edge·Chrome)를 쓰면 키를 다시 입력할 때 자동으로 등록됩니다. 다른 PC에서는 기존 PC에서 12시간 사용이 없으면 자동으로 옮겨지고, 급하면 관리자에게 기기 리셋을 요청하세요.</p>
         </div>
       </section>
     </div>
@@ -175,7 +175,7 @@
     <footer class="entry-footer"><span>© 2026 SC Energy Solution. All rights reserved.</span><span>더 나은 에너지의 시작, Solar Pathfinder</span></footer>
   </main>
 
-<script src="assets/pathfinder/device-registration.js?v=ee98165f7f5d7845"></script>
+<script src="assets/pathfinder/device-registration.js?v=f07055ca9adb5d6b"></script>
 <script>
 const params=new URLSearchParams(location.search),DEFAULT_BACKEND='https://pathfinder-api.ziewise.com';
 const BACKEND_URL=DEFAULT_BACKEND;
@@ -188,7 +188,7 @@ document.getElementById('licenseForm').onsubmit=async event=>{
   event.preventDefault();const button=document.getElementById('loginButton'),msg=document.getElementById('msg'),token=document.getElementById('tokenInput').value.trim();
   if(!token)return;button.disabled=true;msg.textContent='라이선스 확인 중…';
   try{
-    const r=await fetch(BACKEND_URL+'/api/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({token,deviceLabel:PFDevice.label()})}),j=await r.json();
+    const r=await fetch(BACKEND_URL+'/api/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({token,deviceLabel:PFDevice.label(),deviceHint:PFDevice.hint()})}),j=await r.json();
     if(!r.ok||!j.ok)throw new Error(PFDevice.errorMessage(j,r.status));
     if(params.get('mobile')==='1'){
       const form=document.createElement('form');form.method='POST';form.action=BACKEND_URL+'/api/auth/browser-session';
