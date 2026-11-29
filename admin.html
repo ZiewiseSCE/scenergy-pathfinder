@@ -53,6 +53,13 @@
     .pf-admin .created-result{border-top:1px solid #edf0f1;margin-top:20px;padding-top:17px}
     .pf-admin .created-result>span{font-size:11px;color:#829095;display:block;margin-bottom:7px}
     .pf-admin #createdBox{font-size:12px;color:#3d6160;line-height:1.7;min-height:21px}
+    .pf-admin .created-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .pf-admin .created-row #createdBox{flex:1 1 220px;min-width:0}
+    .pf-admin .key-cell{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .pf-admin .key-cell .mono{flex:1 1 200px;min-width:0}
+    .pf-admin .btn.copied{color:#398174;background:#e7f3ee;border-color:#b9dccf}
+    .pf-admin .device-list{margin:4px 0 0;padding:0;list-style:none}
+    .pf-admin .device-list li{margin:0 0 5px}
     .pf-admin .list-panel{padding:0;overflow:hidden}
     .pf-admin .list-heading{padding:25px 28px 22px;display:flex;align-items:center;justify-content:space-between;gap:20px}
     .pf-admin .list-heading .panel-title{margin-bottom:6px}
@@ -79,7 +86,7 @@
     @media(prefers-reduced-motion:reduce){.pf-admin *{transition:none!important}}
   </style>
 
-<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=94b1d33b5f79dbe7"/>
+<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=ee98165f7f5d7845"/>
 </head>
 <body class="pf-family pf-admin">
   <header class="console-header">
@@ -124,7 +131,7 @@
           <div><label for="note">고객 / 프로젝트 메모 <span style="color:#96a0a4;font-weight:400">(선택)</span></label><input id="note" placeholder="고객명 또는 프로젝트명을 입력하세요" /></div>
         </div>
         <button class="primary" onclick="createLicense()">라이선스 키 생성</button>
-        <div class="created-result"><span>발급 결과</span><div class="mono" id="createdBox">-</div></div>
+        <div class="created-result"><span>발급 결과</span><div class="created-row"><div class="mono" id="createdBox">-</div><button type="button" class="btn small" id="copyCreated" data-copy-key="" hidden>키 복사</button></div></div>
       </section>
     </div>
 
@@ -220,7 +227,9 @@ function session(){
     const {res,data} = await api("/api/admin/license/create", "POST", {days, note}, true);
     if(res.ok && data.ok){
       document.getElementById("createdBox").innerText = data.token + " | expires: " + data.expires_at;
-      setMsg("<span class='ok'>생성 OK</span>");
+      const copy = document.getElementById("copyCreated");
+      copy.dataset.copyKey = data.token; copy.hidden = false; copy.textContent = "키 복사"; copy.classList.remove("copied");
+      setMsg("<span class='ok'>생성 OK</span> 발급 결과 옆 「키 복사」로 복사할 수 있습니다.");
       await refreshList();
       return;
     }
@@ -229,6 +238,28 @@ function session(){
 
   function safeText(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
   function deviceDate(value){return value?new Date(value*1000).toLocaleString('ko-KR'):'-';}
+  // 라이선스 키 복사 (발급 결과와 목록의 「복사」 버튼, data-copy-key): 클립보드 API, 막혀 있으면 선택 복사
+  async function copyKey(text){
+    try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); return true; } }catch(_){ /* 아래 방법으로 */ }
+    const area=document.createElement('textarea'); area.value=text; area.setAttribute('readonly',''); area.style.cssText='position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(area); area.select();
+    try{ return document.execCommand('copy'); }catch(_){ return false; }finally{ area.remove(); }
+  }
+  document.addEventListener('click',async event=>{
+    const button=event.target instanceof Element?event.target.closest('[data-copy-key]'):null;
+    if(!button||!button.dataset.copyKey)return;
+    const label=button.dataset.label||button.textContent, ok=await copyKey(button.dataset.copyKey);
+    button.dataset.label=label; button.textContent=ok?'복사됨':'복사 실패'; button.classList.toggle('copied',ok);
+    setMsg(ok?"<span class='ok'>라이선스 키를 복사했습니다</span>":"<span class='bad'>복사하지 못했습니다</span> 키를 직접 선택해 복사하세요.");
+    setTimeout(()=>{ button.textContent=button.dataset.label; button.classList.remove('copied'); },1500);
+  });
+  // 등록 브라우저: LIC 하나에 최대 deviceLimit개(같은 PC의 다른 브라우저는 자동 등록), 가장 최근에 쓴 것부터
+  function deviceCell(it){
+    const limit=Number(it.deviceLimit)||1, devices=Array.isArray(it.devices)?it.devices:(it.device?[it.device]:[]);
+    const head='LIC · 브라우저 '+(limit>1?'최대 '+limit+'개':'1개');
+    if(!devices.length)return head+'<br>첫 로그인 시 자동 등록';
+    return head+'<ul class="device-list">'+devices.map(d=>'<li>'+safeText(d.label)+'<br><small>등록 '+safeText(deviceDate(d.registeredAt))+'<br>최근 사용 '+safeText(deviceDate(d.lastSeenAt))+'</small></li>').join('')+'</ul>';
+  }
   async function refreshList(){
     if(!(session()||cookieAuthed)) return;
     const {res,data} = await api("/api/admin/licenses", "GET", null, true);
@@ -240,9 +271,9 @@ function session(){
       const reg = !!it.device;
 
       tr.innerHTML = `
-        <td class="mono">${it.token}</td>
+        <td><div class="key-cell"><span class="mono">${safeText(it.token)}</span><button type="button" class="btn small" data-copy-key="${safeText(it.token)}">복사</button></div></td>
         <td>${reg ? "<span class='pill ok'>등록됨</span>" : "<span class='pill muted'>등록 전</span>"}</td>
-        <td>LIC · 브라우저 1개<br>${it.device?safeText(it.device.label)+'<br><small>등록 '+safeText(deviceDate(it.device.registeredAt))+'<br>최근 로그인 '+safeText(deviceDate(it.device.lastSeenAt))+'</small>':'첫 로그인 시 자동 등록'}</td>
+        <td>${deviceCell(it)}</td>
         <td class="mono">${it.expires_at}</td>
         <td class="mono">${it.created_at}</td>
         <td>${(it.note||"").replace(/</g,"&lt;")}</td>
@@ -259,7 +290,7 @@ function session(){
   
   async function resetKey(token){
     if(!(session()||cookieAuthed))return setMsg("<span class='bad'>먼저 로그인</span>");
-    if(!confirm('이 LIC의 브라우저 등록을 리셋할까요?\n기존 로그인·편집창·대기 중인 분석 작업은 무효화됩니다.\n다음에 로그인하는 브라우저 1개가 새로 등록됩니다. 저장한 분석 자료와 만료일은 유지됩니다.'))return;
+    if(!confirm('이 LIC의 브라우저 등록을 모두 리셋할까요?\n기존 로그인·편집창·대기 중인 분석 작업은 무효화됩니다.\n다음에 로그인하는 브라우저가 새로 등록됩니다. 저장한 분석 자료와 만료일은 유지됩니다.\n(리셋하지 않아도 같은 PC의 브라우저는 자동으로 등록되고, 다른 곳은 12시간 사용이 없으면 자동으로 옮겨집니다.)'))return;
     setMsg('기기 등록 리셋 중…');
     try{
       const {res,data}=await api('/api/admin/license/reset','POST',{token},true);

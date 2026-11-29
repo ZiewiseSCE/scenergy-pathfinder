@@ -1,15 +1,26 @@
 /* Stable browser registration: never derive the secret from OS/browser versions. */
 (function(){'use strict';
   const storageKey='pf_device_secret_v1',api='https://pathfinder-api.ziewise.com';
+  /* The secret is kept in two places of this site, page storage and a first-party cookie, and each restores the other
+     (owner, 2026-11-30: a registered PC must keep working): losing one of them no longer makes the browser a new one. */
+  const valid=value=>/^[a-f0-9]{64}$/.test(value||'');
+  function cookieValue(){
+    try{const found=(typeof document!=='undefined'?document.cookie:'').split('; ').find(part=>part.startsWith(storageKey+'='));return found?found.slice(storageKey.length+1):'';}catch(_){return '';}
+  }
+  function keepCookie(value){
+    try{if(typeof document!=='undefined'&&cookieValue()!==value)document.cookie=storageKey+'='+value+'; Max-Age=34560000; Path=/; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');}catch(_){/* page storage alone */}
+  }
   function secret(){
     try{
       let value=localStorage.getItem(storageKey);
-      if(!/^[a-f0-9]{64}$/.test(value||'')){
+      if(!valid(value))value=cookieValue();
+      if(!valid(value)){
         const bytes=crypto.getRandomValues(new Uint8Array(32));
         value=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
-        localStorage.setItem(storageKey,value);
       }
+      if(localStorage.getItem(storageKey)!==value)localStorage.setItem(storageKey,value);
       if(localStorage.getItem(storageKey)!==value)throw new Error('storage_unavailable');
+      keepCookie(value);
       return value;
     }catch(_){throw new Error('기기 등록정보를 저장할 수 없습니다. 일반 브라우저에서 사이트 데이터 저장을 허용한 뒤 로그인하세요.');}
   }
@@ -21,8 +32,12 @@
   }
   function errorMessage(data,status){
     const code=data?.error||data?.msg;
-    if(code==='device_already_registered')return '이미 다른 브라우저에 등록된 LIC입니다. 최초 등록한 브라우저를 사용하거나 관리자에게 기기 리셋을 요청하세요. 같은 PC의 Edge와 Chrome도 별도 등록입니다.';
-    if(code==='device_registration_required'||code==='device_not_registered')return '이 브라우저의 등록을 확인할 수 없습니다. 최초 등록한 브라우저에서 로그인하세요. 데이터 삭제·기기 교체 후에는 관리자 리셋이 필요합니다.';
+    if(code==='device_already_registered'){
+      /* Only while the LIC is in use at another place (another network): the server says when it may move here. */
+      const wait=Number(data?.retryAfter)||0,when=wait>=3600?'약 '+Math.ceil(wait/3600)+'시간 뒤':wait>0?'약 '+Math.max(1,Math.ceil(wait/60))+'분 뒤':'사용이 끝나면';
+      return '다른 곳에서 사용 중인 등록된 LIC입니다. 그곳에서 더 쓰지 않으면 '+when+' 이 브라우저에서 자동으로 등록됩니다. 같은 PC의 다른 브라우저(Edge·Chrome)는 바로 등록됩니다. 급하면 관리자에게 기기 리셋을 요청하세요.';
+    }
+    if(code==='device_registration_required'||code==='device_not_registered')return '이 브라우저의 등록을 확인하지 못했습니다. 키를 다시 입력해 로그인하면 자동으로 등록됩니다.';
     return status===429?'시도가 많습니다. 15분 후 다시 시도하세요.':'키가 올바르지 않거나 만료·해지되었습니다. 발급 관리자에게 확인하세요.';
   }
   const native=window.fetch.bind(window);
