@@ -12,6 +12,7 @@
     orientation:p.orientation==='landscape'?'landscape':'portrait',alignment:p.alignment==='roof'?'roof':'south',
     ...(p.marginPct===undefined||p.marginPct===null||p.marginPct===''?{}:{marginPct:number(p.marginPct,'이격 여유율',0,MARGIN_MAX)}),
     ...(p.edgePct===undefined||p.edgePct===null||p.edgePct===''?{}:{edgePct:number(p.edgePct,'이격 여유율',0,MARGIN_MAX)}),
+    ...(p.marginSide==='north'||p.marginSide==='all'?{marginSide:p.marginSide}:{}),
     ...(p.shadeGapM===undefined||p.shadeGapM===null||p.shadeGapM===''?{}:{shadeGapM:number(p.shadeGapM,'그림자 간격',0,100)})};}
   // Sales layout rule (owner, 2026-11-14): 이격 여유율 is measured from the boundary (the cadastral parcel, a roof
   // outline). 10% means the layout keeps 10% of the boundary's area free along its edge: the boundary is drawn in by
@@ -21,16 +22,23 @@
   // (owner: "토지모드일때...패널간격없게해....지붕처럼....영역기준으로 10%20%주면 감안되니까"). Rows are joined and the edge
   // margin is the one allowance, as for a module flush on its roof (mode 'flush') or a flat (0°) layout. shadeGapM
   // stays in the spec (0), so a layout saved with a pitch keeps its own words. pf_sales_params.margin_gaps is the twin.
-  const MARGIN_DEFAULT=10, MARGIN_MAX=50, SUN_ALTITUDE_DEG=30, CLAMP_GAP_M=.02;
+  // Defaults by mode (owner, 2026-11-30: "토지는 이격 0%로 하고.....지붕은 지붕모양대로 설치되니까.....북쪽으로만 20% 이격을
+  // 기본값으로"): land 0 % (modules to the boundary), roof 20 % of its area kept free along its north side only (marginSide
+  // 'north', northStrip). A typed rate comes with the side chosen for it ("숫자를 넣을때...사방 또는 북쪽을 선택"): 'all' draws
+  // every boundary in (edgeInset), 'north' cuts the northern strip. A spec with a rate and no side is an older one: all around.
+  const MARGIN_DEFAULTS={roof:{pct:20,side:'north'},land:{pct:0,side:'all'}}, MARGIN_MAX=50, SUN_ALTITUDE_DEG=30, CLAMP_GAP_M=.02;
+  function marginDefault(mode){return MARGIN_DEFAULTS[mode==='land'?'land':'roof'];}
   function marginGaps(p,mode){
-    const pct=number(p.marginPct??MARGIN_DEFAULT,'이격 여유율',0,MARGIN_MAX),tilt=number(p.tiltDeg,'경사',0,80)*Math.PI/180;
+    const given=!(p.marginPct===undefined||p.marginPct===null),d=marginDefault(mode);  // '' is an emptied field: refused, never the default unseen
+    const pct=number(given?p.marginPct:d.pct,'이격 여유율',0,MARGIN_MAX),tilt=number(p.tiltDeg,'경사',0,80)*Math.PI/180;
+    const side=p.marginSide==='north'||p.marginSide==='all'?p.marginSide:given?'all':d.side;
     if(!Number.isInteger(Number(p.stackRows??1)))throw new Error('단수는 정수여야 합니다.');
     const rows=number(p.stackRows??1,'단수',1,30),landscape=p.orientation==='landscape';
     const w=number(landscape?p.heightM:p.widthM,'모듈 크기',.05,20),slope=number(landscape?p.widthM:p.heightM,'모듈 크기',.05,20);
     const sun=number(p.sunAltitudeDeg??SUN_ALTITUDE_DEG,'태양고도',10,60)*Math.PI/180;
     // the inputs are still checked (rows, size, tilt, sun): a caller's bad value stays an error
     const shade=0*rows*slope*tilt*sun,mm=v=>Math.round(v*1000)/1000;
-    return {marginPct:pct,rowGapM:mm(Math.max(shade,CLAMP_GAP_M)),sideGapM:CLAMP_GAP_M,setbackM:0,shadeGapM:mm(shade),edgePct:pct};
+    return {marginPct:pct,rowGapM:mm(Math.max(shade,CLAMP_GAP_M)),sideGapM:CLAMP_GAP_M,setbackM:0,shadeGapM:mm(shade),edgePct:pct,marginSide:side};
   }
   function withMargin(p,mode){return spec({...p,...marginGaps(p,mode)});}
   // One boundary drawn in by the distance that removes `pct` % of its area: {insetM, parts (polygon coordinate lists)}.
@@ -40,6 +48,19 @@
     for(let i=0;i<18;i++){const mid=(lo+hi)/2,inner=turf.buffer(outline,-mid,{units:'meters',steps:8}),left=inner&&inner.geometry?turf.area(inner):0;
       if(left>=target){lo=mid;best=inner;}else hi=mid;}
     const g=(best||outline).geometry;return {insetM:Math.round(lo*1000)/1000,parts:g.type==='Polygon'?[g.coordinates]:g.coordinates};
+  }
+  // One boundary with `pct` % of its area kept free along its north side (marginSide 'north'): the part south of the
+  // latitude that leaves (100 - pct) % of the area, found by bisection (40 steps). {insetM: the strip's depth in metres,
+  // parts}. pf_sales_params has no twin: the server places with this engine (scripts/batch_engine.cjs).
+  function northStrip(rings,pct,turf){
+    const outline=turf.polygon(rings),area=turf.area(outline),target=area*(1-pct/100),box=turf.bbox(outline);
+    const below=y=>{const cut=turf.bboxClip(outline,[box[0]-1e-6,box[1]-1e-6,box[2]+1e-6,y]),g=cut&&cut.geometry;
+      const polys=!g?[]:(g.type==='Polygon'?[g.coordinates]:g.coordinates).map(c=>c.filter(r=>r.length>=4)).filter(c=>c.length);
+      return {polys,area:polys.length?turf.area(turf.multiPolygon(polys)):0};};
+    let lo=box[1],hi=box[3],best=null;
+    for(let i=0;i<40;i++){const mid=(lo+hi)/2,part=below(mid);if(part.area>=target){hi=mid;best=part;}else lo=mid;}
+    const depth=turf.distance(turf.point([box[0],box[3]]),turf.point([box[0],hi]),{units:'meters'});
+    return {insetM:Math.round(depth*1000)/1000,parts:best&&best.polys.length?best.polys:[rings]};
   }
   // Share of the boundary's area the modules cover: what an area estimate multiplies by before the shape loss
   // (the edge margin, the clamp gap and the row spacing). pf_sales_params.lattice_share is the server twin.
@@ -53,7 +74,9 @@
   function insetText(inset){const v=(Array.isArray(inset)?inset:[inset]).filter(x=>typeof x==='number'&&x>0);if(!v.length)return '';
     const lo=length(Math.min(...v)),hi=length(Math.max(...v));return '약 '+(lo===hi?lo:lo+'~'+hi);}
   function gapText(p,short,inset){const parts=[],rule=p.edgePct!==undefined&&p.edgePct!==null,far=insetText(inset);
-    if(p.edgePct>0)parts.push(short?'경계 안쪽 '+(far?far+' ':'')+'비움':'경계에서 안쪽으로 면적의 '+p.edgePct+'% 비움'+(far?'('+far+')':''));
+    if(p.edgePct>0)parts.push(p.marginSide==='north'
+      ?(short?'북쪽 '+(far?far+' ':'')+'비움':'북쪽 끝에서 면적의 '+p.edgePct+'% 비움'+(far?'('+far+')':''))
+      :(short?'경계 안쪽 '+(far?far+' ':'')+'비움':'경계에서 안쪽으로 면적의 '+p.edgePct+'% 비움'+(far?'('+far+')':'')));
     if(p.aisleEvery)parts.push(short?'통로 '+length(p.aisleM)+'·'+p.aisleEvery+'장마다':'통로 '+length(p.aisleM)+'(모듈 '+p.aisleEvery+'장마다)');
     if(p.rowAisleEvery)parts.push(short?'앞뒤 통로 '+length(p.rowAisleM)+'·'+p.rowAisleEvery+'줄마다':'앞뒤 통로 '+length(p.rowAisleM)+'('+p.rowAisleEvery+'줄마다)');
     // A layout saved before 2026-11-12 has no shadeGapM: a row gap above the module gap was the shade pitch.
@@ -350,13 +373,14 @@
       // which shifted rows against each other by part of a module. Roofs keep their own per-row centring.
       const common=!rectangular&&p.alignment==='south';
       const sources=g.type==='Polygon'?[g.coordinates]:g.coordinates;
-      // 이격 여유율: every boundary (each roof on its own) is drawn in by the distance that removes edgePct % of its area;
-      // exclusion zones are cut from that inner field and the modules are placed inside it.
+      // 이격 여유율: every boundary (each roof on its own) keeps edgePct % of its area free — drawn in all around by the
+      // distance that removes it, or (marginSide 'north') as a strip along its north side; exclusion zones are cut from that
+      // inner field and the modules are placed inside it.
       let field=g;const edgeInsetM=[];
       if(p.edgePct>0){
         if(!turf||!turf.booleanValid)throw new Error('배치 계산 라이브러리 로딩 실패');
         const outline=turf.feature(g);if(!turf.booleanValid(outline)||turf.kinks(outline).features.length)throw new Error('교차하거나 유효하지 않은 경계입니다.');
-        const kept=[];for(const rings of sources){const drawn=edgeInset(rings,p.edgePct,turf);edgeInsetM.push(drawn.insetM);kept.push(...drawn.parts);}
+        const kept=[];for(const rings of sources){const drawn=p.marginSide==='north'?northStrip(rings,p.edgePct,turf):edgeInset(rings,p.edgePct,turf);edgeInsetM.push(drawn.insetM);kept.push(...drawn.parts);}
         field={type:'MultiPolygon',coordinates:kept};
       }
       const parts=prepare(field,p,turf,input.keepouts);
@@ -444,6 +468,7 @@
     return parts.some(r=>{const pr=projection(r,'south'),rect=co.map(pr.forward);return inside(pr.rings,inset(rect))&&!(existing||[]).some(e=>overlaps(rect,e.geometry.coordinates[0].slice(0,4).map(pr.forward)));});
   }catch(_){return false;}}
   function filterContained(g,p,panels,turf,keepouts=[]){const parts=prepare(g,spec(p),turf,keepouts).map(r=>projection(r,'south'));return panels.filter(panel=>parts.some(pr=>inside(pr.rings,inset(panel.geometry.coordinates[0].slice(0,4).map(pr.forward)))));}
-  return {VERSION,ENGINE,MARGIN_DEFAULT,MARGIN_MAX,SUN_ALTITUDE_DEG,CLAMP_GAP_M,ZONE_MAX,ZONE_VERTEX_MAX,ZONE_MIN_AREA_M2,PATH_WIDTH_MIN,PATH_WIDTH_MAX,PATH_WIDTH_DEFAULT,
-    number,spec,marginGaps,withMargin,edgeInset,latticeShare,gapText,spans,bandTables,alignTables,bandFill,trimStubs,STUB_SHARE,geometry,zoneFromStroke,validZone,panelAt,calculate,canPlace,filterContained,inside,overlaps};
+  // MARGIN_DEFAULT: the roof default rate, for a page published before 2026-11-30 (it read one default for both modes)
+  return {VERSION,ENGINE,MARGIN_DEFAULTS,marginDefault,MARGIN_DEFAULT:MARGIN_DEFAULTS.roof.pct,MARGIN_MAX,SUN_ALTITUDE_DEG,CLAMP_GAP_M,ZONE_MAX,ZONE_VERTEX_MAX,ZONE_MIN_AREA_M2,PATH_WIDTH_MIN,PATH_WIDTH_MAX,PATH_WIDTH_DEFAULT,
+    number,spec,marginGaps,withMargin,edgeInset,northStrip,latticeShare,gapText,spans,bandTables,alignTables,bandFill,trimStubs,STUB_SHARE,geometry,zoneFromStroke,validZone,panelAt,calculate,canPlace,filterContained,inside,overlaps};
 });

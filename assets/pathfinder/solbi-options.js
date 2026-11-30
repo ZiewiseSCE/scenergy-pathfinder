@@ -7,7 +7,9 @@
                  showWhen:{key,value}?}],   (a group with showWhen is rendered hidden unless the named group has that value)
                  email:{label,value,required,mailReady,multiple}, submitLabel, cancelLabel}
        send     (message, extraContext) => Promise<boolean> | boolean : hands a chat message to the page's own send path.
-                Submit sends '이 조건으로 분석해줘' with {analysisOptions:{id,mode,moduleId,inverterId,marginPct,roofScope (only while visible),email}};
+                Submit sends '이 조건으로 분석해줘' with {analysisOptions:{id,mode,moduleId,inverterId,marginPct,marginSide and
+                roofScope (only while visible),email}}. A group with `defaults` ({roof: …, land: …}: 이격 여유율 20 / 0, 이격 방향
+                북쪽만 / 사방) takes the new mode's value when 지붕/토지 changes, until the user picks or types its own;
                 cancel sends '취소'. false (or a rejection) means "not sent now": the card stays usable.
        disabled true | () => boolean : the chat cannot send right now (locked, busy); a card drawn read-only when true at render.
      PFSolbiOptions.settle(id, state)  the server ended the draft ('submitted' | 'cancelled' | 'expired' | 'closed'):
@@ -142,6 +144,9 @@
     var inputs = {};        // group key -> its number field (이격 여유율, a 사업성 설정)
     var hints = [];         // per amount field: refresh the default shown as its placeholder
     var amounts = [];       // the 사업성 설정 groups
+    var edited = {};        // group key -> the user (or the request) chose it: a mode change leaves it alone
+    var drawers = {};       // group key -> its draw()
+    var startMode = (groups.filter(function (g) { return g.key === 'mode'; })[0] || {}).value;
     var finance = null;     // their block, made with the first one
     var grid = null;
     function visible(group) {
@@ -156,6 +161,16 @@
         else if (f.field.setAttribute) f.field.setAttribute('hidden', '');
       });
       hints.forEach(function (hint) { hint(); });
+    }
+    // 지붕/토지 changed: every group with `defaults` that the user has not chosen takes the new mode's default
+    function follow(mode) {
+      groups.forEach(function (g) {
+        var d = g.defaults;
+        if (!d || typeof d !== 'object' || edited[g.key] || !Object.prototype.hasOwnProperty.call(d, String(mode))) return;
+        values[g.key] = d[String(mode)];
+        if (inputs[g.key] && g.input !== 'amount') inputs[g.key].value = String(d[String(mode)]);
+        if (drawers[g.key]) drawers[g.key]();
+      });
     }
     var isDisabled = function () { return typeof opts.disabled === 'function' ? !!opts.disabled() : !!opts.disabled; };
 
@@ -190,6 +205,9 @@
     groups.forEach(function (group) {
       var options = group.options.filter(function (o) { return o && o.value !== undefined && o.value !== null; });
       values[group.key] = group.value;
+      // a value the request chose (not the mode's default) counts as chosen: a mode change keeps it
+      if (group.defaults && typeof group.defaults === 'object' && Object.prototype.hasOwnProperty.call(group.defaults, String(startMode))
+          && !same(group.defaults[String(startMode)], group.value)) edited[group.key] = true;
       var field = make(doc, 'div', 'pf-solbi-options-group');
       field.setAttribute('role', 'group');
       field.setAttribute('data-key', String(group.key));
@@ -300,7 +318,9 @@
         chip.addEventListener('click', function () {
           if (state !== 'open') return;
           values[group.key] = option.value;
+          edited[group.key] = true;
           if (custom) custom.value = '';
+          if (group.key === 'mode') follow(option.value);
           say('');
           draw();
           showAll();
@@ -338,6 +358,7 @@
         custom.addEventListener('input', function () {
           if (state !== 'open') return;
           var raw = String(custom.value || '').trim();
+          edited[group.key] = true;
           if (raw) values[group.key] = Number(raw);
           else if (typedOnly) values[group.key] = NaN;  // an emptied field is no value: the submit asks for the number
           else if (!options.some(function (o) { return same(o.value, values[group.key]); })) values[group.key] = group.value;
@@ -369,6 +390,7 @@
           : (numeric && typeof current === 'number' && isFinite(current) && current >= low && current <= group.max ? current + '%' : '');
       }
       redraw.push(draw);
+      drawers[group.key] = draw;
       draw();
       fields.push({ group: group, field: field });
       box.appendChild(field);

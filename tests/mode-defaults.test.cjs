@@ -7,8 +7,8 @@ function classes(...initial){const set=new Set(initial);return {toggle(name,on){
 function setup(markup={}){
   const input=(id,value)=>({id,value:String(value),dataset:{}});
   // Start from values that are NOT the defaults, as a stale page or a design written back by apply() would leave them.
-  const controls=Object.fromEntries(Object.entries({installAngle:23,arrayStackRows:4,moduleOrient:'portrait',layoutMarginPct:25,costPerKw:100,rec:40,...markup}).map(([id,value])=>[id,input(id,value)]));
-  controls.pfRoofDefaultsBtn={classList:classes()};controls.setbackRowBlock={style:{}};
+  const controls=Object.fromEntries(Object.entries({installAngle:23,arrayStackRows:4,moduleOrient:'portrait',layoutMarginPct:25,layoutMarginSide:'all',costPerKw:100,rec:40,...markup}).map(([id,value])=>[id,input(id,value)]));
+  controls.pfRoofDefaultsBtn={classList:classes()};controls.layoutMarginSideBox={classList:classes()};controls.setbackRowBlock={style:{}};
   const radios=[{value:'land',checked:false},{value:'building',checked:true}],toasts=[],log=[];let recalculations=0,cleared=0,synced=[];
   const window={reCalculate:()=>{recalculations++;},updateTenureUi(){},SolarSim3D:{syncMargin:value=>synced.push(String(value))}};
   const ctx={window,document:{readyState:'complete',getElementsByName:()=>radios,getElementById:id=>controls[id],querySelectorAll:()=>radios},el:id=>controls[id],PFLayout:core,FEATURE_LEVEL:5,
@@ -22,24 +22,32 @@ function setup(markup={}){
   const edit=(id,value)=>{controls[id].value=String(value);window.onLayoutParamInput(controls[id]);};
   return {ctx,window,controls,radios,toasts,values,toggle,edit,synced,counts:()=>({recalculations,cleared})};
 }
-// Markup: the page ships the roof row (tilt 10, 2 rows, landscape, 10%) and module #1's size.
-for(const [id,value] of [['installAngle','10'],['arrayStackRows','2'],['layoutMarginPct','10'],['modWidth','1.134'],['modHeight','2.465'],['modPower','640'],['costPerKw','100'],['rec','40']]){
+// Markup: the page ships the roof row (tilt 10, 2 rows, landscape, 북쪽 20%) and module #1's size.
+for(const [id,value] of [['installAngle','10'],['arrayStackRows','2'],['layoutMarginPct','20'],['modWidth','1.134'],['modHeight','2.465'],['modPower','640'],['costPerKw','100'],['rec','40']]){
   const tag=html.match(new RegExp('<input\\b[^>]*\\bid="'+id+'"[^>]*>'));assert.ok(tag,id);assert.ok(tag[0].includes('value="'+value+'"'),id+' default '+value+': '+tag[0].match(/value="[^"]*"/));
 }
 assert.match(html,/<select[^>]*id="moduleOrient"[^>]*><option value="landscape" selected>/);
+// 이격 방향 (owner, 2026-11-30): beside the rate, 북쪽만 first and selected, re-laid out on change
+assert.match(html,/<div class="col-span-2" id="layoutMarginSideBox">.*<select[^>]*id="layoutMarginSide" onchange="window.onLayoutParamInput\(this\)"[^>]*><option selected value="north">북쪽만<\/option><option value="all">사방<\/option><\/select>/);
 
 // 1) Page load: roof mode with the roof row, whatever the fields held.
 let t=setup();assert.equal(t.window.PFScanMode(),'roof','scanTarget "building" is a roof');
-assert.deepEqual(t.values(),['10','2','landscape','10','100']);assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);
-assert.deepEqual(t.synced,['10'],'The 3D margin slider follows');
+assert.deepEqual(t.values(),['10','2','landscape','20','100']);assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);
+assert.equal(t.controls.layoutMarginSide.value,'north');assert.equal(t.controls.layoutMarginSideBox.classList.contains('hidden'),false);
+assert.deepEqual(t.synced,['20'],'The 3D margin slider follows');
 // 2) Toggle to land and back: tilt 15/10, rows 3/2, 시공비 150/100; the selection is cleared, nothing is recalculated.
-t.toggle('land');assert.equal(t.window.PFScanMode(),'land');assert.deepEqual(t.values(),['15','3','landscape','10','150']);
-assert.equal(t.toasts.at(-1),'토지 모드: 경사 15° · 3단 · 이격 여유율 10% · 시공비 150만/kW · REC 환산 30원/kWh');assert.equal(t.controls.setbackRowBlock.style.display,'');
+t.toggle('land');assert.equal(t.window.PFScanMode(),'land');assert.deepEqual(t.values(),['15','3','landscape','0','150']);
+assert.equal(t.controls.layoutMarginSide.value,'all');assert.equal(t.controls.layoutMarginSideBox.classList.contains('hidden'),true,'the side is a roof choice');
+assert.equal(t.toasts.at(-1),'토지 모드: 경사 15° · 3단 · 이격 여유율 0% · 시공비 150만/kW · REC 환산 30원/kWh');assert.equal(t.controls.setbackRowBlock.style.display,'');
 assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),true,'The roof reference reset is hidden in land mode');
-t.toggle('building');assert.deepEqual(t.values(),['10','2','landscape','10','100']);assert.equal(t.toasts.at(-1),'지붕 모드: 경사 10° · 2단 · 이격 여유율 10% · 시공비 100만/kW · REC 환산 40원/kWh');
+t.toggle('building');assert.deepEqual(t.values(),['10','2','landscape','20','100']);assert.equal(t.toasts.at(-1),'지붕 모드: 경사 10° · 2단 · 이격 여유율 북쪽 20% · 시공비 100만/kW · REC 환산 40원/kWh');
+assert.equal(t.controls.layoutMarginSide.value,'north');
 assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);assert.equal(t.controls.setbackRowBlock.style.display,'none');
 assert.deepEqual(t.counts(),{recalculations:0,cleared:2});
 for(const toast of t.toasts)assert.doesNotMatch(toast,/이격 2m|이격 0\.5m|이격 [0-9.]+m/,'No boundary distance in the mode toast');
+t=setup();// a chosen side is the user's: kept through the round trip; a blank rate takes the mode's default
+t.edit('layoutMarginSide','all');t.toggle('land');t.toggle('building');assert.equal(t.controls.layoutMarginSide.value,'all');assert.equal(t.synced.at(-1),'20');
+t.edit('layoutMarginPct','');assert.equal(t.controls.layoutMarginPct.value,'20');
 // 3) User edits are kept explicitly: even a value that looks like a default (the old heuristic overwrote 2/3 and 5…25).
 t=setup();t.edit('arrayStackRows',3);t.edit('installAngle',20);t.edit('layoutMarginPct',15);assert.equal(t.counts().recalculations,3);
 t.toggle('land');assert.deepEqual(t.values(),['20','3','landscape','15','150']);assert.match(t.toasts.at(-1),/^토지 모드: 경사 20° · 3단 · 이격 여유율 15% · 시공비 150만\/kW · REC 환산 30원\/kWh \(직접 수정한 값은 유지\)$/);
@@ -64,7 +72,7 @@ t.controls.rec.value='88';t.controls.rec.dataset.pfManual='1';t.toggle('land');a
   // 6) A stored analysis sets the mode too.
   t=setup();Object.assign(t.ctx,{normalizeRoofChecksPayload:x=>x,currentAnalysisData:{},URLSearchParams,location:{search:''}});
   vm.runInContext(extract('window.PFLoadStoredAnalysis=function','\n};\n')+'\n};',t.ctx);
-  t.window.PFLoadStoredAnalysis({mode:'land'},{address:'저장 현장',mode:'land'});assert.deepEqual(t.values(),['15','3','landscape','10','150']);
-  t.window.PFLoadStoredAnalysis({},{address:'저장 지붕',mode:'roof'});assert.deepEqual(t.values(),['10','2','landscape','10','100']);
+  t.window.PFLoadStoredAnalysis({mode:'land'},{address:'저장 현장',mode:'land'});assert.deepEqual(t.values(),['15','3','landscape','0','150']);
+  t.window.PFLoadStoredAnalysis({},{address:'저장 지붕',mode:'roof'});assert.deepEqual(t.values(),['10','2','landscape','20','100']);
   console.log('PASS mode defaults: roof row at load, land/roof toggle, explicit user edits kept (also default-looking ones), 시공비 flag, hidden roof reset in land, stored parcel and stored analysis.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
