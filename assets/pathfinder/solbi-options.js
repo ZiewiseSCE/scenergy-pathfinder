@@ -7,7 +7,7 @@
                  showWhen:{key,value}?}],   (a group with showWhen is rendered hidden unless the named group has that value)
                  email:{label,value,required,mailReady,multiple}, submitLabel, cancelLabel}
        send     (message, extraContext) => Promise<boolean> | boolean : hands a chat message to the page's own send path.
-                Submit sends '이 조건으로 분석해줘' with {analysisOptions:{id,mode,moduleId,inverterId,marginPct,marginSide and
+                Submit sends '이 조건으로 분석해줘' with {analysisOptions:{id,mode,moduleId,inverterId,marginPct,roofForm,roofPitchDeg and
                 roofScope (only while visible),email}}. A group with `defaults` ({roof: …, land: …}: 이격 여유율 20 / 0, 이격 방향
                 북쪽만 / 사방) takes the new mode's value when 지붕/토지 changes, until the user picks or types its own;
                 cancel sends '취소'. false (or a rejection) means "not sent now": the card stays usable.
@@ -343,16 +343,19 @@
       }
       // 이격 여유율 (a group with a number range): the number is typed, min ~ max (owner, 2026-11-21: no preset choices).
       // A payload that still lists choices keeps its chips beside the field.
+      // 지붕 경사 (unit °, optional: empty = the per-roof estimate) is such a field too (2026-11-30).
       var numeric = typeof group.max === 'number';
       var low = numeric ? Number(group.min || 0) : 0;
       var typedOnly = numeric && !options.length;
+      var unit = group.unit || '%';
+      var optional = !!group.optional || group.value === null && unit !== '%';
       if (!typedOnly) field.appendChild(chips);
       if (numeric) {
         var row = make(doc, 'label', 'pf-solbi-options-custom', typedOnly ? '숫자로 입력' : '직접 입력');
         custom = make(doc, 'input', 'pf-solbi-options-input');
         var attrs = { type: 'number', inputmode: 'decimal', min: String(low), max: String(group.max), step: '1',
-          placeholder: low + '~' + group.max,
-          'aria-label': (group.label || '') + (typedOnly ? ' 숫자로 입력 (' + low + '~' + group.max + '%)' : ' 직접 입력 (%)') };
+          placeholder: group.placeholder ? String(group.placeholder) : low + '~' + group.max,
+          'aria-label': (group.label || '') + (typedOnly ? ' 숫자로 입력 (' + low + '~' + group.max + unit + ')' : ' 직접 입력 (' + unit + ')') };
         Object.keys(attrs).forEach(function (k) { custom.setAttribute(k, attrs[k]); });
         if (!options.some(function (o) { return same(o.value, group.value); }) && group.value != null) custom.value = String(group.value);
         custom.addEventListener('input', function () {
@@ -360,13 +363,14 @@
           var raw = String(custom.value || '').trim();
           edited[group.key] = true;
           if (raw) values[group.key] = Number(raw);
+          else if (optional) values[group.key] = null;  // empty: the estimate
           else if (typedOnly) values[group.key] = NaN;  // an emptied field is no value: the submit asks for the number
           else if (!options.some(function (o) { return same(o.value, values[group.key]); })) values[group.key] = group.value;
           say('');
           draw();
         });
         row.appendChild(custom);
-        row.appendChild(make(doc, 'span', '', typedOnly ? '% (' + low + '~' + group.max + ')' : '%'));
+        row.appendChild(make(doc, 'span', '', typedOnly ? unit + ' (' + low + '~' + group.max + ')' : unit));
         field.appendChild(row);
         controls.push(custom);
         inputs[group.key] = custom;
@@ -387,7 +391,8 @@
           more.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         }
         picked.textContent = shown ? String(shown.label != null ? shown.label : shown.value)
-          : (numeric && typeof current === 'number' && isFinite(current) && current >= low && current <= group.max ? current + '%' : '');
+          : (numeric && typeof current === 'number' && isFinite(current) && current >= low && current <= group.max ? current + unit
+            : numeric && optional && current == null && group.placeholder ? String(group.placeholder) : '');
       }
       redraw.push(draw);
       drawers[group.key] = draw;
@@ -482,8 +487,9 @@
           continue;
         }
         if (typeof group.max === 'number') {
+          if ((value === null || value === undefined) && (group.optional || (group.value === null && group.unit && group.unit !== '%'))) continue;
           if (typeof value !== 'number' || !isFinite(value) || value < (group.min || 0) || value > group.max) {
-            say((group.label || '값') + '은 ' + (group.min || 0) + '~' + group.max + '% 사이의 숫자로 입력하세요.', 'fail');
+            say((group.label || '값') + '은 ' + (group.min || 0) + '~' + group.max + (group.unit || '%') + ' 사이의 숫자로 입력하세요.', 'fail');
             var typed = inputs[group.key];
             if (typed && typed.focus) typed.focus();
             return;

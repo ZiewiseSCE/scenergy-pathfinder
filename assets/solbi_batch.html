@@ -25,13 +25,15 @@
       <label>인버터<select id="batchInverter"></select></label>
       <div class="batch-field"><label class="batch-label" id="batchMarginLabel" for="batchMarginCustom">이격 여유율(%) · 0~50 사이 숫자로 입력</label>
         <div class="batch-chips"><label class="batch-custom"><input id="batchMarginCustom" type="number" min="0" max="50" step="1" inputmode="decimal" placeholder="0~50" value="20" aria-labelledby="batchMarginLabel">%</label></div>
-        <p class="batch-note" id="batchMarginHelp">경계(지적도·지붕 외곽) 면적 중 비워 두는 비율입니다. 기본값은 토지 0%(경계까지 배치), 지붕은 북쪽만 20%(지붕 면적의 20%를 북쪽 끝에서 비움)입니다. 지붕은 숫자를 넣을 때 북쪽만 또는 사방(둘레 전체에서 안쪽으로)을 고를 수 있습니다. 모듈은 줄 사이 간격 없이 붙여 배치합니다.</p></div>
-      <div class="batch-field" id="batchMarginSideField"><span class="batch-label" id="batchMarginSideLabel">이격 방향 (지붕)</span>
-        <div class="batch-chips" id="batchMarginSide" role="group" aria-labelledby="batchMarginSideLabel"></div></div>
+        <p class="batch-note" id="batchMarginHelp">경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕·토지 모두 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면은 북쪽 끝 면적의 20%를 더 비웁니다.</p></div>
+      <div class="batch-field" id="batchRoofFormField"><span class="batch-label" id="batchRoofFormLabel">지붕 형태 (지붕)</span>
+        <div class="batch-chips" id="batchRoofForm" role="group" aria-labelledby="batchRoofFormLabel"></div>
+        <div class="batch-chips"><label class="batch-custom">지붕 경사 <input id="batchRoofPitch" type="number" min="0" max="45" step="1" inputmode="decimal" placeholder="추정" aria-label="지붕 경사(도) · 비우면 지붕마다 추정">°</label></div>
+        <p class="batch-note" id="batchRoofFormHelp">자동: 항공영상(용마루선·두 면의 밝기 차)과 건축물 구조로 지붕마다 추정합니다. 용마루가 동서면 남쪽면은 지붕을 따라, 북쪽면은 남향으로 세워 포스트로 받치고 북쪽 끝 20%를 더 비웁니다. 용마루가 남북이면 동·서쪽면 모두 지붕을 따라 깝니다.</p></div>
       <div class="batch-field" id="batchRoofScopeField"><span class="batch-label" id="batchRoofScopeLabel">지붕이 여러 동이면</span>
         <div class="batch-chips" id="batchRoofScope" role="group" aria-labelledby="batchRoofScopeLabel"></div></div>
       <p id="batchCatalogNote" class="batch-note"></p>
-      <p class="batch-note">1차 영업용 추정입니다. 설치각·단수·방향은 설치 유형의 기본값을 쓰고, 지붕은 평지붕으로 가정합니다. 지붕 구조·실제 경사, 전기적 스트링 구성과 장비 최신 규격은 별도 검토가 필요합니다. 인버터 수량은 배치 DC 용량과 목표 DC/AC 비율 1.2로 계산합니다.</p>
+      <p class="batch-note">1차 영업용 추정입니다. 설치각·단수·방향은 설치 유형의 기본값을 쓰고, 지붕 형태(평지붕·ㅅ자)와 경사는 항공영상·건축물 구조로 추정합니다. 지붕 구조·실제 경사, 전기적 스트링 구성과 장비 최신 규격은 별도 검토가 필요합니다. 인버터 수량은 배치 DC 용량과 목표 DC/AC 비율 1.2로 계산합니다.</p>
       <h3>3. 결과를 받을 이메일</h3>
       <label>수신 이메일 (선택 · 최대 2개)<input id="batchEmail" type="email" multiple autocomplete="email" placeholder="name@company.com, colleague@company.com"></label>
       <label class="batch-check"><input id="batchTestEmail" type="checkbox">제목에 [테스트] 표시</label>

@@ -9,26 +9,36 @@
   function mode(){const target=typeof window.PFScanMode==='function'?window.PFScanMode():typeof scanTarget!=='undefined'?scanTarget:window.scanTarget;return target==='land'?'land':'roof';}
   function base(m){const d=MODE[m];return {widthM:val('modWidth',1.134),heightM:val('modHeight',2.465),powerW:val('modPower',640),tiltDeg:val('installAngle',d.tiltDeg),stackRows:val('arrayStackRows',d.stackRows),orientation:val('moduleOrient','landscape'),alignment:cad().layoutDocument?.panelSpec?.alignment||d.alignment};}
   // The one spacing parameter (이격 여유율): gaps are derived from it, never read from separate inputs.
-  // 이격 방향 (2026-11-30): the studio's #layoutMarginSide for a roof (북쪽만 / 사방); land is always all round. A page with a
-  // rate field and no side field gives none (its typed rate is all round); a page with neither takes the mode's defaults.
-  function marginSide(m){if(m==='land')return 'all';const v=val('layoutMarginSide',null);if(v==='north'||v==='all')return v;return val('layoutMarginPct',null)===null?PFLayout.marginDefault(m).side:undefined;}
-  function marginSpec(){const m=mode();return PFLayout.withMargin({...base(m),marginPct:val('layoutMarginPct',PFLayout.marginDefault(m).pct),marginSide:marginSide(m)},m);}
+  // 지붕 형태 / 지붕 경사 (2026-11-30): the studio's #layoutRoofForm ('auto': each roof's reading, POST /api/roof/form) and
+  // #layoutRoofPitch (empty: the reading's estimate); land has neither. A page without the fields: 자동, estimated.
+  function roofChoice(m){if(m==='land')return {};const form=val('layoutRoofForm','auto'),pitch=String(val('layoutRoofPitch','')??'').trim();
+    return {roofForm:PFLayout.ROOF_FORMS.includes(form)?form:'auto',...(pitch!==''?{roofPitchDeg:pitch}:{})};}
+  function marginSpec(){const m=mode();return PFLayout.withMargin({...base(m),marginPct:val('layoutMarginPct',PFLayout.marginDefault(m).pct),...roofChoice(m)},m);}
+  // each roof's reading by outline (the server caches it too); a failed request leaves [] (every roof flat) for that outline
+  const formsCache=new Map();
+  function formsKey(g){return JSON.stringify(g?.type==='Feature'?g.geometry:g);}
+  async function ensureForms(geometry){if(mode()==='land'||!geometry)return;const key=formsKey(geometry);if(formsCache.has(key))return;
+    const base=window.BACKEND_URL||(typeof BACKEND_URL!=='undefined'?BACKEND_URL:'');let forms=[];
+    try{const r=await fetch(base+'/api/roof/form',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:geometry.type==='Feature'?geometry.geometry:geometry}),signal:AbortSignal.timeout(90000)});const d=await r.json();
+      if(r.ok&&d.ok&&Array.isArray(d.roofs))forms=d.roofs.map(x=>({form:x.form,ridge:x.ridge,pitchDeg:x.pitchDeg}));}catch(_){forms=[];}
+    formsCache.set(key,forms);}
+  function roofFormsOf(geometry){return mode()==='land'?undefined:formsCache.get(formsKey(geometry));}
   // A design saved before 이격 여유율 keeps its explicit gaps until the user changes a layout parameter.
   let legacy=null;
-  const layoutInputs=()=>JSON.stringify(['modWidth','modHeight','installAngle','arrayStackRows','moduleOrient','layoutMarginPct','layoutMarginSide'].map(id=>{const value=val(id,null);return value===null?null:String(value);}));
+  const layoutInputs=()=>JSON.stringify(['modWidth','modHeight','installAngle','arrayStackRows','moduleOrient','layoutMarginPct','layoutRoofForm','layoutRoofPitch'].map(id=>{const value=val(id,null);return value===null?null:String(value);}));
   function legacyGaps(){const doc=cad().layoutDocument;return legacy&&doc&&doc.layoutId===legacy.layoutId&&doc.revision===legacy.revision&&legacy.inputs===layoutInputs()?legacy.gaps:null;}
   function spec(){const gaps=legacyGaps();return gaps?PFLayout.spec({...base(mode()),...gaps}):marginSpec();}
   function address(){return String(cad().address||cad().addr||'').trim();}
   // Zones the user drew in the editor (not the edge/walkway zones a roof scan derives).
   function exclusionZones(doc=cad().layoutDocument){return doc?(doc.roofPlan?.customKeepouts||doc.keepouts||[]).filter(zone=>zone&&['Polygon','MultiPolygon'].includes(zone.type)):[];}
   function drawZones(){const draw=typeof _spDrawExclusionZones==='function'?_spDrawExclusionZones:window._spDrawExclusionZones;if(typeof draw!=='function')return;try{draw(exclusionZones());}catch(error){console.warn('exclusion zones',error);}}
-  function input(geometry){const doc=cad().layoutDocument,same=doc&&PFRoofPlan.geometryKey(doc.geometry)===PFRoofPlan.geometryKey(geometry),keepouts=same?(doc.roofPlan?.customKeepouts||doc.keepouts||[]):[];return window.PFRoofPlanner?.prepareInput(geometry,spec(),keepouts)||{geometry,panelSpec:spec(),keepouts};}
+  function input(geometry){const doc=cad().layoutDocument,same=doc&&PFRoofPlan.geometryKey(doc.geometry)===PFRoofPlan.geometryKey(geometry),keepouts=same?(doc.roofPlan?.customKeepouts||doc.keepouts||[]):[];const prepared=window.PFRoofPlanner?.prepareInput(geometry,spec(),keepouts)||{geometry,panelSpec:spec(),keepouts};const forms=roofFormsOf(geometry);return forms&&!prepared.blocked&&prepared.arrayPacking!=='rectangular'?{...prepared,roofForms:forms}:prepared;}
   function blocked(reason){return {type:'FeatureCollection',features:[],status:'assessment_required',reason,capacityKw:null,contractVersion:PFLayout.VERSION,engineVersion:PFLayout.ENGINE};}
   function build(geometry){const i=input(geometry);return i.blocked?blocked(i.reason):PFLayout.calculate(i,window.turf);}
   async function buildAsync(geometry){
     const serial=++calculationSerial,site=identity(),data=cad(),revision=data.layoutRevision,params=JSON.stringify(spec());worker.cancel();
     const current=()=>{if(serial!==calculationSerial||site!==identity()||data!==cad()||revision!==cad().layoutRevision||params!==JSON.stringify(spec()))throw new DOMException('현장 또는 설정 변경으로 계산 취소','AbortError');};
-    await window.PFRoofPlanner?.ensure(geometry);current();const i=input(geometry);if(i.blocked){window.showToast?.(i.reason);return blocked(i.reason);}const result=await worker.calculate(i);current();if(result.status==='invalid'||result.status==='budget_exceeded')throw new Error(result.reason);if(result.reason)window.showToast?.(result.reason);return result;
+    await window.PFRoofPlanner?.ensure(geometry);current();await ensureForms(geometry);current();const i=input(geometry);if(i.blocked){window.showToast?.(i.reason);return blocked(i.reason);}const result=await worker.calculate(i);current();if(result.status==='invalid'||result.status==='budget_exceeded')throw new Error(result.reason);if(result.reason)window.showToast?.(result.reason);return result;
   }
   function identity(){const c=cad();if(c._layoutSiteIdentity)return c._layoutSiteIdentity;const g=window.currentAnalysisFeature?.geometry||c.parcel_geojson?.geometry||c._parcelGeoJSON?.geometry;return JSON.stringify([address(),c.mode||(typeof scanTarget!=='undefined'?scanTarget:window.scanTarget),g||[c.lat,c.lng]]);}
   function ids(){const key='pf-design:'+identity();try{let d=JSON.parse(localStorage.getItem(key)||'null');if(d?.layoutId&&d?.projectId)return d;d={layoutId:crypto.randomUUID(),projectId:crypto.randomUUID()};localStorage.setItem(key,JSON.stringify(d));return d;}catch(_){return {layoutId:crypto.randomUUID(),projectId:crypto.randomUUID()};}}
@@ -49,8 +59,9 @@
     if(typeof selectedFeatures!=='undefined'){const f=window.currentAnalysisFeature;if(f){selectedFeatures.clear();selectedFeatures.set(getFeatureId(f),{feature:f,count:doc.panelCount,panelsFC:c._panelsFC,basePanelsFC:c._panelsFC,address:address()});}}
     // marginPct is written only when the design has it; an older design leaves the 이격 여유율 input alone.
     for(const [id,key] of Object.entries({modWidth:'widthM',modHeight:'heightM',modPower:'powerW',installAngle:'tiltDeg',arrayStackRows:'stackRows',moduleOrient:'orientation',layoutMarginPct:'marginPct'})){const el=document.getElementById(id);if(el&&p[key]!==undefined)el.value=p[key];}
-    // its side with it: a design saved before 2026-11-30 with a rate is all round
-    {const el=document.getElementById('layoutMarginSide');if(el&&p.marginPct!==undefined&&p.marginPct!==null&&mode()!=='land')el.value=p.marginSide==='north'?'north':'all';}
+    // its roof form and pitch with it (a design saved before 2026-11-30 evening: 자동, estimated)
+    if(p.marginPct!==undefined&&p.marginPct!==null&&mode()!=='land'){const f=document.getElementById('layoutRoofForm'),t=document.getElementById('layoutRoofPitch');
+      if(f)f.value=PFLayout.ROOF_FORMS.includes(p.roofForm)?p.roofForm:'auto';if(t)t.value=p.roofPitchDeg??'';}
     legacy=p.marginPct===undefined?{layoutId:doc.layoutId,revision:doc.revision,gaps:{rowGapM:p.rowGapM,sideGapM:p.sideGapM,setbackM:p.setbackM},inputs:layoutInputs()}:null;
     if(typeof _spApplyManualLayoutCapture==='function')_spApplyManualLayoutCapture(doc,true);
     if(c.finance){c.finance.layoutId=doc.layoutId;c.finance.layoutRevision=doc.revision;}
@@ -89,7 +100,7 @@
         session.revision=session.data.revision;
         if(site!==identity())throw new Error('분석 현장이 변경되었습니다. 편집기를 닫고 다시 열어 주세요.');
       }
-      const params=new URLSearchParams({parentOrigin:location.origin,channel,layoutId:session.layoutId,lat:c.lat??c.center?.lat??'',lng:c.lng??c.center?.lng??'',address:address(),mode:mode(),mW:p.widthM,mH:p.heightM,mP:p.powerW,tilt:p.tiltDeg,margin:p.marginPct??val('layoutMarginPct',PFLayout.marginDefault(mode()).pct),side:p.marginSide??marginSide(mode())??'all',stackRows:p.stackRows,orient:p.orientation});
+      const params=new URLSearchParams({parentOrigin:location.origin,channel,layoutId:session.layoutId,lat:c.lat??c.center?.lat??'',lng:c.lng??c.center?.lng??'',address:address(),mode:mode(),mW:p.widthM,mH:p.heightM,mP:p.powerW,tilt:p.tiltDeg,margin:p.marginPct??val('layoutMarginPct',PFLayout.marginDefault(mode()).pct),form:p.roofForm??'auto',pitch:p.roofPitchDeg??'',stackRows:p.stackRows,orient:p.orientation});
       const editorUrl=new URL(window.PF_EDITOR_URL||base+'/roof-layout',location.href);params.set('backend',base);editorUrl.search=params.toString();
       if(!root.isConnected)return;
       const entry={popup:frame.contentWindow,session,identity:site,origin:editorUrl.origin,channel,base,initialized:false};editorView.entry=entry;popups.set(channel,entry);lastSession=entry;if(session.data)apply(session.data,entry);frame.src=editorUrl.href;
@@ -100,6 +111,13 @@
   async function refresh(entry=lastSession){if(!entry||entry.identity!==identity())return;const response=await fetch(entry.base+'/api/layouts/'+entry.session.layoutId,{headers:{'X-Layout-Token':entry.session.ticket},signal:AbortSignal.timeout(15000)});if(response.status===404)return;if(!response.ok)throw new Error('설계 동기화 실패 ('+response.status+')');const result=await response.json();if(entry.identity===identity()&&result.ok)apply(result.data,entry);}
   window.addEventListener('message',async event=>{const d=event.data,entry=popups.get(d?.channel);if(!entry||event.origin!==entry.origin||event.source!==entry.popup||d.contractVersion!==PFLayout.VERSION)return;
     if(d.type==='PF_ROOF_ASSESS_CANCEL'){roofRequests.get(d.channel+':'+d.requestId)?.abort();return;}
+    // the editor's roof readings (its outline) come through here: this page holds the license and waits for the server's job
+    if(d.type==='PF_ROOF_FORM_REQUEST'){const g=d.geometry;let forms=[];
+      try{if(g&&['Polygon','MultiPolygon'].includes(g.type)){const key=formsKey(g);if(!formsCache.has(key)){const base=entry.base;
+          const r=await fetch(base+'/api/roof/form',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:g}),signal:AbortSignal.timeout(90000)});const res=await r.json();
+          formsCache.set(key,r.ok&&res.ok&&Array.isArray(res.roofs)?res.roofs.map(x=>({form:x.form,ridge:x.ridge,pitchDeg:x.pitchDeg})):[]);}
+        forms=formsCache.get(key)||[];}}catch(_){forms=[];}
+      entry.popup.postMessage({type:'PF_ROOF_FORM_RESULT',contractVersion:PFLayout.VERSION,channel:d.channel,requestId:d.requestId,forms},entry.origin);return;}
     // Aborting only stops waiting (server work may finish and be cached); a toggle/close is not reported as a timeout or failure.
     if(d.type==='PF_ROOF_ASSESS_REQUEST'){const requestKey=d.channel+':'+d.requestId,controller=new AbortController();let timedOut=false;const timer=setTimeout(()=>{timedOut=true;controller.abort();},150000);roofRequests.set(requestKey,controller);try{const response=await fetch(entry.base+'/api/roof/assess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:d.geometry,refresh:!!d.refresh}),signal:controller.signal});const result=await response.json();entry.popup.postMessage({type:'PF_ROOF_ASSESS_RESULT',contractVersion:PFLayout.VERSION,channel:d.channel,requestId:d.requestId,result},entry.origin);}catch(error){if(!controller.signal.aborted||timedOut)entry.popup.postMessage({type:'PF_ROOF_ASSESS_RESULT',contractVersion:PFLayout.VERSION,channel:d.channel,requestId:d.requestId,result:{ok:false,message:timedOut?'영상 검토 시간이 초과되었습니다. 영상 분석을 다시 눌러 주세요.':error?.name==='AbortError'?'영상 검사가 중단되었습니다. 영상 분석을 다시 눌러 주세요.':'지붕 영상 조회에 실패했습니다.'}},entry.origin);}finally{clearTimeout(timer);roofRequests.delete(requestKey);}return;}
     if(d.type==='PF_LAYOUT_READY'){entry.popup.postMessage({type:'PF_LAYOUT_INIT',contractVersion:PFLayout.VERSION,channel:d.channel,session:entry.session},entry.origin);return;}
@@ -137,6 +155,6 @@
     if(!r.ok||!result.ok)throw new Error(serverText(result)||'저장 실패');apply(result.data,entry);return result.data;
   }
   async function saveReview(inputs,revision){const entry=lastSession,doc=cad().layoutDocument;if(!entry||entry.identity!==identity()||!doc||doc.revision!==revision)throw new Error('설계가 변경되었습니다. 다시 확인하세요.');const r=await fetch(entry.base+'/api/layouts/'+doc.layoutId+'/site-review',{method:'POST',headers:{'Content-Type':'application/json','X-Layout-Token':entry.session.ticket},body:JSON.stringify({revision,inputs})});const result=await r.json();if(!r.ok||!result.ok)throw new Error(r.status===409?'다른 창에서 수정되었습니다. 저장 설계를 다시 여세요.':'입력값을 확인하세요: '+(result.field||result.error));if(!apply(result.data,entry))throw new Error('현장이 변경되었습니다. 원래 현장에서 저장 설계를 다시 여세요.');return result.data;}
-  window.PFMainLayout={spec,marginSpec,mode,exclusionZones,input,build,buildAsync,open,refresh,prepareReport,identity,persist,saveReview,loadSaved,cancel:()=>{calculationSerial++;worker.cancel();}};
+  window.PFMainLayout={spec,marginSpec,mode,exclusionZones,input,build,buildAsync,open,refresh,prepareReport,identity,persist,saveReview,loadSaved,ensureForms,roofFormsOf,cancel:()=>{calculationSerial++;worker.cancel();}};
   window.openRoofLayoutTool=open;
 })();

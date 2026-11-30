@@ -42,25 +42,42 @@
   // A document saved before the percentage keeps its explicit gaps until a layout parameter changes (useMarginRule).
   function inputSpec(){
     const over=roofPrepared()?.panelOverrides,base={widthM:$('mW').value,heightM:$('mH').value,powerW:$('mP').value,tiltDeg:$('tD').value,stackRows:$('pfRows').value,orientation:$('ori').value,alignment:$('layMode').value,...over};
-    return legacyGaps?{...PFLayout.spec({...base,...legacyGaps}),...over}:PFLayout.withMargin({...base,marginPct:$('pfMarginPct').value,marginSide:marginSide()},layoutMode());
+    return legacyGaps?{...PFLayout.spec({...base,...legacyGaps}),...over}:PFLayout.withMargin({...base,marginPct:$('pfMarginPct').value,...roofChoice()},layoutMode());
   }
-  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 비워 두는 비율입니다. 기본값은 토지 0%(경계까지 배치), 지붕은 북쪽만 20%(지붕 면적의 20%를 북쪽 끝에서 비움)입니다. 지붕은 숫자를 넣을 때 북쪽만 또는 사방(둘레 전체에서 안쪽으로)을 고를 수 있습니다. 모듈은 줄 사이 간격 없이 붙여 배치합니다.';
-  // 이격 방향 (2026-11-30): north only or all round for a roof; land is always all round (its field is hidden)
-  function marginSide(){if(layoutMode()==='land')return 'all';const v=$('pfMarginSide')?.value;return v==='north'||v==='all'?v:undefined;}
-  function sideField(){const box=$('pfMarginSideBox');if(box)box.hidden=layoutMode()==='land';}
+  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕·토지 모두 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면은 북쪽 끝 면적의 20%를 더 비웁니다.';
+  // 지붕 형태 / 지붕 경사 (2026-11-30): a roof's form ('auto': the server's reading of each roof, POST /api/roof/form) and a
+  // typed pitch (empty: the reading's estimate); land has neither (the field is hidden)
+  function roofChoice(){if(layoutMode()==='land')return {};const form=$('pfRoofForm')?.value,pitch=String($('pfRoofPitch')?.value??'').trim();
+    return {...(PFLayout.ROOF_FORMS.includes(form)?{roofForm:form}:{}),...(pitch!==''?{roofPitchDeg:pitch}:{})};}
+  function sideField(){const box=$('pfRoofFormBox');if(box)box.hidden=layoutMode()==='land';}
+  // each roof's reading, once per outline (the server caches it as well); [] when it cannot be had: every roof is flat
+  const formsCache=new Map();
+  // a reading already had comes back at once (no await: the layout run keeps its order); the first one is fetched
+  function roofForms(g){if(layoutMode()==='land')return undefined;const key=JSON.stringify(g);if(formsCache.has(key))return formsCache.get(key);return fetchForms(g,key);}
+  // Through the studio (it holds the license and waits for the server's job), like the imagery review; a page opened on its
+  // own asks the server itself.
+  const formRequests=new Map();
+  async function fetchForms(g,key){let forms=[];
+    try{if(openerWindow&&validParent){const requestId=crypto.randomUUID();
+        forms=await new Promise(resolve=>{const timer=setTimeout(()=>{formRequests.delete(requestId);resolve([]);},120000);formRequests.set(requestId,value=>{clearTimeout(timer);resolve(value);});post('PF_ROOF_FORM_REQUEST',{requestId,geometry:g});});
+        forms=Array.isArray(forms)?forms:[];}
+      else{const base=q.get('backend')||'';const r=await fetch(base+'/api/roof/form',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:g}),credentials:'include',signal:AbortSignal.timeout(90000)});const d=await r.json();
+        if(r.ok&&d.ok&&Array.isArray(d.roofs))forms=d.roofs.map(x=>({form:x.form,ridge:x.ridge,pitchDeg:x.pitchDeg}));}}catch(_){forms=[];}
+    formsCache.set(key,forms);return forms;}
   const settings=document.createElement('div');settings.innerHTML='<label class="lb" for="pfRows">단수</label><input class="ip" id="pfRows" type="number" min="1" max="30" step="1">';$('ori').parentElement.appendChild(settings);
   // URL value, else the mode default (roof: 2 rows, land: 3 rows). rowSpacing / sideGap / setback are no longer read.
   $('pfRows').value=q.get('stackRows')??(q.get('mode')==='land'?'3':'2');
   if(oldTemplate){
     // Previous template: add the margin input here and hide its distance inputs, which no longer feed the layout.
-    const box=document.createElement('div');box.innerHTML='<label class="lb" for="pfMarginPct">이격 여유율(%)</label><input class="ip" id="pfMarginPct" type="number" min="0" max="50" step="1" value="20"><div id="pfMarginSideBox" style="margin-top:4px;"><label class="lb" for="pfMarginSide">이격 방향 (지붕)</label><select id="pfMarginSide" class="ip"><option value="north" selected>북쪽만</option><option value="all">사방</option></select></div><div id="pfMarginHelp" style="font-size:11px;line-height:1.5;margin-top:4px;color:var(--dm)"></div>';settings.appendChild(box);
+    const box=document.createElement('div');box.innerHTML='<label class="lb" for="pfMarginPct">이격 여유율(%)</label><input class="ip" id="pfMarginPct" type="number" min="0" max="50" step="1" value="20"><div id="pfRoofFormBox" style="margin-top:4px;"><label class="lb" for="pfRoofForm">지붕 형태 (지붕)</label><select id="pfRoofForm" class="ip"><option value="auto" selected>자동(지도 추정)</option><option value="flat">평지붕</option><option value="gable-ew">ㅅ자 · 용마루 동서</option><option value="gable-ns">ㅅ자 · 용마루 남북</option></select><label class="lb" for="pfRoofPitch">지붕 경사(°) · 비우면 추정</label><input class="ip" id="pfRoofPitch" type="number" min="0" max="45" step="1" placeholder="추정"></div><div id="pfMarginHelp" style="font-size:11px;line-height:1.5;margin-top:4px;color:var(--dm)"></div>';settings.appendChild(box);
     box.querySelectorAll('input,select').forEach(e=>e.addEventListener('change',()=>settingsChanged(e)));
     for(const id of ['rG','sB']){const e=$(id);if(e?.parentElement)e.parentElement.hidden=true;}
   }
-  // URL values (the studio's), else the mode's default: roof 북쪽 20 %, land 0 %. A URL rate without a side is all round.
+  // URL values (the studio's), else the mode's default (20 %, roof form 자동, pitch estimated)
   function marginDefaults(mode){
-    const d=PFLayout.marginDefault(mode),raw=q.get('margin'),n=raw===null||raw.trim()===''?NaN:Number(raw),given=n>=0&&n<=PFLayout.MARGIN_MAX,side=q.get('side');
-    $('pfMarginPct').value=given?n:d.pct;if($('pfMarginSide'))$('pfMarginSide').value=side==='north'||side==='all'?side:given?'all':d.side;sideField();
+    const d=PFLayout.marginDefault(mode),raw=q.get('margin'),n=raw===null||raw.trim()===''?NaN:Number(raw),given=n>=0&&n<=PFLayout.MARGIN_MAX,form=q.get('form'),pitch=q.get('pitch');
+    $('pfMarginPct').value=given?n:d.pct;if($('pfRoofForm'))$('pfRoofForm').value=PFLayout.ROOF_FORMS.includes(form)?form:'auto';
+    if($('pfRoofPitch'))$('pfRoofPitch').value=pitch!==null&&pitch.trim()!==''&&Number(pitch)>=0&&Number(pitch)<=PFLayout.ROOF_PITCH_MAX?pitch:'';sideField();
   }
   marginDefaults(q.get('mode')==='land'?'land':'roof');
   function marginNote(){
@@ -86,7 +103,8 @@
     areas=structuredClone(s.areas);pts=structuredClone(s.pts||[]);mods=structuredClone(s.mods);lastLayoutMeta=s.meta||lastLayoutMeta;cAd=s.address;cLa=s.lat;cLo=s.lng;curMo=s.mode||curMo;
     const p=s.params||{};for(const [id,key] of Object.entries({mW:'widthM',mH:'heightM',mP:'powerW',tD:'tiltDeg',pfRows:'stackRows',ori:'orientation',layMode:'alignment'})){const e=$(id);if(e&&p[key]!==undefined&&p[key]!==null)e.value=p[key];}
     // Show the saved percentage; a document without one keeps its own gaps (see inputSpec).
-    if(p.marginPct!==undefined&&p.marginPct!==null){legacyGaps=null;$('pfMarginPct').value=p.marginPct;if($('pfMarginSide'))$('pfMarginSide').value=p.marginSide==='north'?'north':'all';}
+    if(p.marginPct!==undefined&&p.marginPct!==null){legacyGaps=null;$('pfMarginPct').value=p.marginPct;
+      if($('pfRoofForm'))$('pfRoofForm').value=PFLayout.ROOF_FORMS.includes(p.roofForm)?p.roofForm:'auto';if($('pfRoofPitch'))$('pfRoofPitch').value=p.roofPitchDeg??'';}
     else legacyGaps=['rowGapM','sideGapM','setbackM'].every(k=>p[k]!==undefined&&p[k]!==null&&p[k]!==''&&Number.isFinite(Number(p[k])))?{rowGapM:p.rowGapM,sideGapM:p.sideGapM,setbackM:p.setbackM}:null;
     if(roofObstacleCheck&&roofPlan)$('tD').value=roofPlan.settings.verifiedSlopeDeg;
     areaPolys.forEach(o=>o.setMap(null));areaPolys=[];if(km){areas.forEach(ap=>{const polygon=new kakao.maps.Polygon({path:ap.map(p=>new kakao.maps.LatLng(p.lat,p.lng)),strokeWeight:2,strokeColor:'#2dd4bf',fillColor:'#06d6a0',fillOpacity:.08});polygon.setMap(km);areaPolys.push(polygon);});fPoly=areaPolys[0]||null;const g=geo();rA=g?turf.area(turf.feature(g)):0;renMods();showMeas(true);uSt();ec(4,areas.length>0);ec(5,true);sn(2,areas.length>0);}
@@ -118,7 +136,7 @@
   window.syncOp=function(){if(!restoring)checkpoint();};
   // Returns 'ok', 'failed' (nothing changed; the reason is shown) or 'superseded' (a newer edit owns the result).
   window.autoLay=async function(){const g=geo();if(!g){T('먼저 영역을 완성하세요.');return 'failed';}if(curMo==='roof'&&roofObstacleCheck&&(!roofPrepared()||roofPrepared().status==='assessment_required')){if(!await reviewRoof())return 'failed';}
-    try{const spec=inputSpec(),expected=version;state('배치 계산 중…');const result=await client.calculate({geometry:g,arrayPacking:roofObstacleCheck?"rectangular":undefined,panelSpec:spec,keepouts:allKeepouts()},p=>state('배치 계산 중 · '+p.tested.toLocaleString()+'개 위치 확인'));if(expected!==version)return 'superseded';
+    try{const spec=inputSpec(),expected=version;state('배치 계산 중…');let forms=roofObstacleCheck?undefined:roofForms(g);if(forms&&typeof forms.then==='function'){forms=await forms;if(expected!==version)return 'superseded';}const result=await client.calculate({geometry:g,arrayPacking:roofObstacleCheck?"rectangular":undefined,panelSpec:spec,keepouts:allKeepouts(),roofForms:forms},p=>state('배치 계산 중 · '+p.tested.toLocaleString()+'개 위치 확인'));if(expected!==version)return 'superseded';
       // A size limit is not "nothing fits": keep the current panels and say what to do.
       if(result.status==='invalid'||result.status==='budget_exceeded'){state(result.reason);T(result.reason,7000);return 'failed';}
       needsLayout=false;mods=result.features.map(modFromPoly);const direction=PFOrientation.summarize(result.features,{latitude:cLa,tiltDeg:spec.tiltDeg,powerW:spec.powerW});lastLayoutMeta={azimuthAngle:direction.groups.length===1?direction.groups[0].azimuthDeg:null,efficiencyPct:Math.round(direction.factor*1000)/10,orientation:direction,layoutMode:spec.alignment};renMods();uSt();sn(4,true);ec(5,true);checkpoint();renderRoofReview();renderZones();marginNote();T(result.reason||mods.length+'장 배치 완료',result.reason?6000:undefined);return 'ok';
@@ -317,6 +335,7 @@
   // A draft survives a timed-out save that still committed: the head then carries the draft's own editSession.
   window.addEventListener('message',e=>{const d=e.data;if(!validParent||e.origin!==parentOrigin||e.source!==openerWindow||d?.channel!==channel||d.contractVersion!==PFLayout.VERSION)return;
     if(d.type==='PF_ROOF_ASSESS_RESULT'){const waiter=roofRequests.get(d.requestId);if(waiter){roofRequests.delete(d.requestId);waiter(d.result);}return;}
+    if(d.type==='PF_ROOF_FORM_RESULT'){const waiter=formRequests.get(d.requestId);if(waiter){formRequests.delete(d.requestId);waiter(Array.isArray(d.forms)?d.forms.map(x=>({form:x?.form,ridge:x?.ridge,pitchDeg:x?.pitchDeg})):[]);}return;}
     if(d.type==='PF_LAYOUT_INIT'&&!initializing&&d.session?.layoutId===q.get('layoutId')){initializing=true;session=d.session;const apply=()=>{if(!km){setTimeout(apply,100);return;}const saved=session.data;image=saved?.image||'';if(saved){restore({geometry:saved.geometry,roofObstacleCheck:saved.roofObstacleCheck,roofPlan:saved.roofPlan,keepouts:saved.roofPlan?.customKeepouts||saved.keepouts,areas:saved.areas||[],pts:[],mods:saved.panelInstances.map(modFromPoly),params:saved.panelSpec,meta:{azimuthAngle:saved.azimuthAngle,efficiencyPct:saved.efficiencyPct,layoutMode:saved.layoutMode},address:saved.address,lat:saved.lat,lng:saved.lng,mode:saved.mode});}let restoredDraft=false;try{const draft=JSON.parse(localStorage.getItem('pf-layout-draft:'+session.layoutId)||'null');const ownCommit=typeof draft?.editSession==='string'&&String(saved?.clientMutationId||'').startsWith(draft.editSession+'-')&&session.revision>draft.baseRevision;if(draft?.draftSchema===1&&(draft.baseRevision===session.revision||ownCommit)){restore(draft.state);image='';restoredDraft=true;}}catch(_){}history=[JSON.stringify(snapshot())];historyIndex=0;initialized=true;renderRoofReview();modeHeader();marginNote();renderZones();post('PF_LAYOUT_INITIALIZED');state(restoredDraft?'저장되지 않은 변경을 복원했습니다. 저장 상태를 확인하세요.':'연결 완료 · 버전 '+session.revision);if(restoredDraft)save();};apply();}
     if(d.type==='PF_LAYOUT_REQUEST_CLOSE')requestClose();
     // Only an explicit apply failure keeps the editor open; older mains omit reason and mean "other site".
