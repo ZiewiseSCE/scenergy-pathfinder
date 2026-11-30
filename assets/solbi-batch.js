@@ -11,10 +11,12 @@
  const MODES=[{value:'roof',label:'지붕'},{value:'land',label:'토지'}];
  // 이격 여유율 is a number the user types (owner, 2026-11-21: 1~50 %, no preset choices); the server's group gives the range.
  const MARGIN_MIN=0,MARGIN_MAX=50;
- // Defaults by mode (owner, 2026-11-30): land 0 % all round, roof 20 % on its north side; the server's groups say the same.
- const MARGIN_DEFAULTS={roof:{pct:20,side:'north'},land:{pct:0,side:'all'}},SIDES=[{value:'north',label:'북쪽만'},{value:'all',label:'사방'}];
+ // Defaults by mode (owner, 2026-11-30, corrected the same day): 20 % all round for roof and land; the server's groups say the
+ // same. A roof's form (지붕 형태) is read per roof unless chosen; its pitch is an estimate unless typed.
+ const MARGIN_DEFAULTS={roof:{pct:20},land:{pct:20}};
+ const ROOF_FORMS=[{value:'auto',label:'자동(지도 추정)'},{value:'flat',label:'평지붕'},{value:'gable-ew',label:'ㅅ자 · 용마루 동서'},{value:'gable-ns',label:'ㅅ자 · 용마루 남북'}];
  const ROOF_SCOPES=[{value:'all',label:'모두 합산(누적)'},{value:'main',label:'대표 1동만'}];
- const chosen={mode:'roof',marginPct:20,marginSide:'north',roofScope:'all'};
+ const chosen={mode:'roof',marginPct:20,roofScope:'all',roofForm:'auto',roofPitchDeg:null};
  function error(e){$('batchError').textContent=e instanceof TypeError?'연결할 수 없습니다. 인터넷 연결 후 다시 시도하세요.':e?.message||String(e);}
  // Refusals in words the screen shows (phone and PC), never a raw server code (batch_not_found, file_expired, …); the
  // server's own Korean message is kept. File downloads on the phone say the same (PFSolbiFiles.message, solbi-install.js).
@@ -36,14 +38,16 @@
  }
  // What the user (or the chat) chose already: server defaults that arrive later do not overwrite it.
  const touched=new Set(),wanted={};
- function drawMode(){chips($('batchMode'),group('mode')?.options||MODES,chosen.mode,value=>{chosen.mode=value;touched.add('mode');followMode();drawMode();});drawRoofScope();drawSide();}
- function marginDefault(mode){const d=MARGIN_DEFAULTS[mode==='land'?'land':'roof'],pct=group('marginPct')?.defaults?.[mode],side=group('marginSide')?.defaults?.[mode];
-  return {pct:typeof pct==='number'?pct:d.pct,side:side==='north'||side==='all'?side:d.side};}
- // 지붕/토지 changed: the rate and side the user has not set follow the new mode's defaults
- function followMode(){const d=marginDefault(chosen.mode);if(!touched.has('marginPct')){chosen.marginPct=d.pct;drawMargin();}if(!touched.has('marginSide'))chosen.marginSide=d.side;}
- // 이격 방향: only for a roof (a land batch is always all round)
- function drawSide(){const field=$('batchMarginSideField'),host=$('batchMarginSide');if(field)field.hidden=chosen.mode!=='roof';if(!host)return;
-  chips(host,group('marginSide')?.options||SIDES,chosen.marginSide,value=>{chosen.marginSide=value;touched.add('marginSide');drawSide();});}
+ function drawMode(){chips($('batchMode'),group('mode')?.options||MODES,chosen.mode,value=>{chosen.mode=value;touched.add('mode');followMode();drawMode();});drawRoofScope();drawRoofForm();}
+ function marginDefault(mode){const d=MARGIN_DEFAULTS[mode==='land'?'land':'roof'],pct=group('marginPct')?.defaults?.[mode];
+  return {pct:typeof pct==='number'?pct:d.pct};}
+ // 지붕/토지 changed: the rate the user has not set follows the new mode's default
+ function followMode(){const d=marginDefault(chosen.mode);if(!touched.has('marginPct')){chosen.marginPct=d.pct;drawMargin();}}
+ // 지붕 형태 and 지붕 경사: only for a roof
+ function drawRoofForm(){const field=$('batchRoofFormField'),host=$('batchRoofForm');if(field)field.hidden=chosen.mode!=='roof';if(!host)return;
+  chips(host,group('roofForm')?.options||ROOF_FORMS,chosen.roofForm,value=>{chosen.roofForm=value;touched.add('roofForm');drawRoofForm();});
+  const pitch=$('batchRoofPitch');if(pitch&&document.activeElement!==pitch)pitch.value=Number.isFinite(chosen.roofPitchDeg)?String(chosen.roofPitchDeg):'';}
+ const formLabel=value=>((group('roofForm')?.options||ROOF_FORMS).find(o=>o.value===value)||ROOF_FORMS[0]).label;
  // 지붕이 여러 동이면: only in roof mode (the group's showWhen); a land batch sends no roofScope.
  function drawRoofScope(){const field=$('batchRoofScopeField');if(field)field.hidden=chosen.mode!=='roof';
   chips($('batchRoofScope'),group('roofScope')?.options||ROOF_SCOPES,chosen.roofScope,value=>{chosen.roofScope=value;touched.add('roofScope');drawRoofScope();});}
@@ -69,7 +73,7 @@
   const catalog=options.catalog||{modules:[],inverters:[]};
   if(!touched.has('mode'))chosen.mode=group('mode')?.value||'roof';
   if(!touched.has('marginPct'))chosen.marginPct=marginDefault(chosen.mode).pct;
-  if(!touched.has('marginSide'))chosen.marginSide=marginDefault(chosen.mode).side;
+  if(!touched.has('roofForm'))chosen.roofForm=group('roofForm')?.value||'auto';
   if(!touched.has('roofScope'))chosen.roofScope=group('roofScope')?.value||'all';
   drawMode();drawMargin();
   fill('batchModule',group('moduleId'),catalog.modules.map(m=>[m.id,`${m.brand} · ${m.model} · ${m.powerW}W · ${m.heightM}×${m.widthM}m`]),1);
@@ -82,7 +86,7 @@
    $('batchMailNote').textContent='지난번에 받은 주소를 넣어 두었습니다. 메일이 필요 없으면 지우세요. 쉼표로 구분해 최대 2개까지 입력할 수 있고, 분석 완료 후 각 수신자에게 같은 PDF를 개별 발송합니다.';}
  }
  // `preset` is the retired key: a backend published before this page still reads the mode from it.
- function settings(){return {mode:chosen.mode,moduleId:Number($('batchModule').value),inverterId:Number($('batchInverter').value),marginPct:chosen.marginPct,...(chosen.mode==='roof'?{roofScope:chosen.roofScope,marginSide:chosen.marginSide}:{}),preset:chosen.mode==='land'?'land_standard':'roof_standard'};}
+ function settings(){return {mode:chosen.mode,moduleId:Number($('batchModule').value),inverterId:Number($('batchInverter').value),marginPct:chosen.marginPct,...(chosen.mode==='roof'?{roofScope:chosen.roofScope,roofForm:chosen.roofForm,...(Number.isFinite(chosen.roofPitchDeg)?{roofPitchDeg:chosen.roofPitchDeg}:{})}:{}),preset:chosen.mode==='land'?'land_standard':'roof_standard'};}
  // Chat (or a caller) hands over what it already knows: {addresses: [..] | 'a\nb', settings: {mode, moduleId, inverterId, marginPct}, recipient}.
  function prefill(given){
   const list=Array.isArray(given.addresses)?given.addresses.join('\n'):typeof given.addresses==='string'?given.addresses:'';
@@ -93,7 +97,9 @@
    wanted.moduleId=s.moduleId??wanted.moduleId;wanted.inverterId=s.inverterId??wanted.inverterId;
    select('batchModule',s.moduleId);select('batchInverter',s.inverterId);setMargin(s.marginPct??null);
    if(s.roofScope==='all'||s.roofScope==='main'){chosen.roofScope=s.roofScope;touched.add('roofScope');drawRoofScope();}
-   if(s.marginSide==='north'||s.marginSide==='all'){chosen.marginSide=s.marginSide;touched.add('marginSide');drawSide();}}
+   if(ROOF_FORMS.some(o=>o.value===s.roofForm)){chosen.roofForm=s.roofForm;touched.add('roofForm');}
+   if(s.roofPitchDeg!==undefined&&s.roofPitchDeg!==null&&Number.isFinite(Number(s.roofPitchDeg)))chosen.roofPitchDeg=Number(s.roofPitchDeg);
+   drawRoofForm();}
   const mail=[given.recipient,given.email,s?.email].find(x=>typeof x==='string'&&x.trim());
   if(mail&&mailReady())$('batchEmail').value=mail.trim();
   if(list||s||mail){draft=null;$('batchEdit').hidden=false;$('batchReview').hidden=true;}
@@ -110,12 +116,15 @@
   if(!options){error(Error('분석 조건을 아직 불러오지 못했습니다. 화면을 닫았다가 다시 열어 주세요.'));return;}
   customMargin();const [low,high]=marginRange();
   if(!Number.isFinite(chosen.marginPct)||chosen.marginPct<low||chosen.marginPct>high){error(Error('이격 여유율은 '+low+'~'+high+'% 사이의 숫자로 입력하세요.'));$('batchMarginCustom').focus?.();return;}
+  {const raw=String($('batchRoofPitch')?.value??'').trim(),n=Number(raw);
+   if(raw&&chosen.mode==='roof'&&(!Number.isFinite(n)||n<0||n>45)){error(Error('지붕 경사는 0~45° 범위로 입력하세요. 비워 두면 지붕마다 추정합니다.'));$('batchRoofPitch').focus?.();return;}
+   chosen.roofPitchDeg=raw?n:null;}
   // the first spelling of a repeated address is kept, as the server keeps it
   const recipients=$('batchEmail').value.split(',').map(x=>x.trim()).filter(Boolean),uniqueRecipients=recipients.filter((x,i)=>recipients.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i);
   if(uniqueRecipients.length>2){error(Error('수신 이메일은 최대 2개까지 입력하세요.'));return;}
   draft={addresses:all,settings:settings(),recipient:uniqueRecipients.join(', '),testEmail:$('batchTestEmail').checked};submissionKey=crypto.randomUUID();
   const picked=id=>{const el=$(id),o=[...el.options].find(x=>x.value===el.value);return o?o.textContent:'';};
-  $('batchPreview').textContent=`${addresses.length}곳 분석${all.length>addresses.length?' · 중복 '+(all.length-addresses.length)+'줄 제외':''}\n설치 유형: ${chosen.mode==='land'?'토지':'지붕(평지붕)'}\n모듈: ${picked('batchModule')}\n인버터: ${picked('batchInverter')}\n이격 여유율: ${chosen.mode==='roof'&&chosen.marginSide==='north'?'북쪽 '+chosen.marginPct+'% · 지붕 북쪽 끝에서 그만큼 비우고 배치':chosen.marginPct+'% · '+(chosen.marginPct>0?'경계 안쪽으로 그만큼 비우고 배치':'경계까지 배치')}${chosen.mode==='roof'?'\n지붕이 여러 동이면: '+(chosen.roofScope==='main'?'대표 1동만':'모두 합산(누적)'):''}`+'\n\n'+(draft.recipient?'PDF를 받을 이메일: '+draft.recipient:'메일 발송 없이 파일 다운로드');
+  $('batchPreview').textContent=`${addresses.length}곳 분석${all.length>addresses.length?' · 중복 '+(all.length-addresses.length)+'줄 제외':''}\n설치 유형: ${chosen.mode==='land'?'토지':'지붕 · '+formLabel(chosen.roofForm)+(Number.isFinite(chosen.roofPitchDeg)?' · 경사 '+chosen.roofPitchDeg+'°':' · 경사 추정')}\n모듈: ${picked('batchModule')}\n인버터: ${picked('batchInverter')}\n이격 여유율: ${chosen.marginPct+'% · '+(chosen.marginPct>0?'경계 안쪽으로 그만큼 비우고 배치'+(chosen.mode==='land'?'(시공·O&M 통로)':''):'경계까지 배치')}${chosen.mode==='roof'?'\n지붕이 여러 동이면: '+(chosen.roofScope==='main'?'대표 1동만':'모두 합산(누적)'):''}`+'\n\n'+(draft.recipient?'PDF를 받을 이메일: '+draft.recipient:'메일 발송 없이 파일 다운로드');
   $('batchAddressPreview').replaceChildren(...addresses.map(a=>{const li=document.createElement('li');li.textContent=a;return li;}));
   if(draft.recipient&&draft.testEmail)$('batchPreview').textContent+='\n메일 제목에 [테스트] 표시';
   $('batchSubmit').textContent=draft.recipient?'분석 후 '+uniqueRecipients.length+'명에게 PDF 발송':'분석하고 PDF 만들기';$('batchEdit').hidden=true;$('batchReview').hidden=false;$('batchReview').scrollIntoView({block:'start'});
@@ -198,7 +207,7 @@
  }
  function button(parent,label,action){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await action();}catch(e){error(e);}finally{b.disabled=false;}};parent.append(b);}
  // A batch stored before the 이격 여유율 rule has a preset label and no marginPct: it prints as it was made.
- function conditions(s){s=s||{};return [s.marginPct!==undefined&&s.marginPct!==null?(s.mode==='land'?'토지':'지붕')+' · 이격 여유율 '+(s.marginSide==='north'?'북쪽 ':'')+s.marginPct+'%':s.label,
+ function conditions(s){s=s||{};return [s.marginPct!==undefined&&s.marginPct!==null?(s.mode==='land'?'토지':'지붕')+' · 이격 여유율 '+(s.marginSide==='north'?'북쪽 ':'')+s.marginPct+'%'+(s.mode!=='land'&&s.roofForm&&s.roofForm!=='auto'?' · '+formLabel(s.roofForm):''):s.label,
   s.module?'모듈 '+s.module.powerW+'W':'',s.inverter?'인버터 '+s.inverter.capacityKw+'kW':''].filter(Boolean).join(' · ');}
  function render(batch){
   const card=document.createElement('article');card.className='batch-card';card.dataset.batchId=batch.id;const title=document.createElement('h3');title.textContent=new Date(batch.createdAt*1000).toLocaleString('ko-KR')+' · '+batch.total+'곳';card.append(title);

@@ -47,10 +47,10 @@ const shade=p=>p.stackRows*(p.orientation==='landscape'?p.widthM:p.heightM)*Math
   // 2) No studio inputs (other pages, tests): the sales defaults of the mode, never a 0.8 / 0.2 / 0.5 m fallback.
   let t=setup({inputs:null});let p=t.api.spec();
   assert.deepEqual([p.widthM,p.heightM,p.powerW,p.tiltDeg,p.stackRows,p.orientation,p.alignment,p.marginPct,p.rowGapM,p.sideGapM,p.setbackM],[1.134,2.465,640,10,2,'landscape','roof',20,.02,.02,0]);
-  assert.equal(p.marginSide,'north','no studio inputs: the roof default 북쪽 20%');
+  assert.deepEqual([p.marginSide,p.roofForm,p.roofPitchDeg],['all','auto',undefined],'no studio inputs: the roof default 20% all round, form read per roof');
   t=setup({target:'land',inputs:null});p=t.api.spec();
-  assert.deepEqual([p.tiltDeg,p.stackRows,p.orientation,p.alignment,p.marginPct,p.rowGapM,p.sideGapM,p.setbackM],[15,3,'landscape','south',0,.02,.02,0]);
-  assert.equal(p.marginSide,'all','land: 0% all round');
+  assert.deepEqual([p.tiltDeg,p.stackRows,p.orientation,p.alignment,p.marginPct,p.rowGapM,p.sideGapM,p.setbackM],[15,3,'landscape','south',20,.02,.02,0]);
+  assert.equal(p.marginSide,'all','land: 20% all round');assert.equal(p.roofForm,undefined,'land has no roof form');
   // The page helper wins over the raw variable; anything that is not 'land' is a roof.
   t=setup({target:'land'});t.window.PFScanMode=()=>'roof';assert.equal(t.api.mode(),'roof');assert.equal(t.api.spec().alignment,'roof');
   t=setup({target:'reservoir'});assert.equal(t.api.mode(),'roof');
