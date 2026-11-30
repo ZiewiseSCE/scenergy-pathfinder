@@ -9,10 +9,13 @@
   function mode(){const target=typeof window.PFScanMode==='function'?window.PFScanMode():typeof scanTarget!=='undefined'?scanTarget:window.scanTarget;return target==='land'?'land':'roof';}
   function base(m){const d=MODE[m];return {widthM:val('modWidth',1.134),heightM:val('modHeight',2.465),powerW:val('modPower',640),tiltDeg:val('installAngle',d.tiltDeg),stackRows:val('arrayStackRows',d.stackRows),orientation:val('moduleOrient','landscape'),alignment:cad().layoutDocument?.panelSpec?.alignment||d.alignment};}
   // The one spacing parameter (이격 여유율): gaps are derived from it, never read from separate inputs.
-  function marginSpec(){const m=mode();return PFLayout.withMargin({...base(m),marginPct:val('layoutMarginPct',PFLayout.MARGIN_DEFAULT)},m);}
+  // 이격 방향 (2026-11-30): the studio's #layoutMarginSide for a roof (북쪽만 / 사방); land is always all round. A page with a
+  // rate field and no side field gives none (its typed rate is all round); a page with neither takes the mode's defaults.
+  function marginSide(m){if(m==='land')return 'all';const v=val('layoutMarginSide',null);if(v==='north'||v==='all')return v;return val('layoutMarginPct',null)===null?PFLayout.marginDefault(m).side:undefined;}
+  function marginSpec(){const m=mode();return PFLayout.withMargin({...base(m),marginPct:val('layoutMarginPct',PFLayout.marginDefault(m).pct),marginSide:marginSide(m)},m);}
   // A design saved before 이격 여유율 keeps its explicit gaps until the user changes a layout parameter.
   let legacy=null;
-  const layoutInputs=()=>JSON.stringify(['modWidth','modHeight','installAngle','arrayStackRows','moduleOrient','layoutMarginPct'].map(id=>{const value=val(id,null);return value===null?null:String(value);}));
+  const layoutInputs=()=>JSON.stringify(['modWidth','modHeight','installAngle','arrayStackRows','moduleOrient','layoutMarginPct','layoutMarginSide'].map(id=>{const value=val(id,null);return value===null?null:String(value);}));
   function legacyGaps(){const doc=cad().layoutDocument;return legacy&&doc&&doc.layoutId===legacy.layoutId&&doc.revision===legacy.revision&&legacy.inputs===layoutInputs()?legacy.gaps:null;}
   function spec(){const gaps=legacyGaps();return gaps?PFLayout.spec({...base(mode()),...gaps}):marginSpec();}
   function address(){return String(cad().address||cad().addr||'').trim();}
@@ -46,6 +49,8 @@
     if(typeof selectedFeatures!=='undefined'){const f=window.currentAnalysisFeature;if(f){selectedFeatures.clear();selectedFeatures.set(getFeatureId(f),{feature:f,count:doc.panelCount,panelsFC:c._panelsFC,basePanelsFC:c._panelsFC,address:address()});}}
     // marginPct is written only when the design has it; an older design leaves the 이격 여유율 input alone.
     for(const [id,key] of Object.entries({modWidth:'widthM',modHeight:'heightM',modPower:'powerW',installAngle:'tiltDeg',arrayStackRows:'stackRows',moduleOrient:'orientation',layoutMarginPct:'marginPct'})){const el=document.getElementById(id);if(el&&p[key]!==undefined)el.value=p[key];}
+    // its side with it: a design saved before 2026-11-30 with a rate is all round
+    {const el=document.getElementById('layoutMarginSide');if(el&&p.marginPct!==undefined&&p.marginPct!==null&&mode()!=='land')el.value=p.marginSide==='north'?'north':'all';}
     legacy=p.marginPct===undefined?{layoutId:doc.layoutId,revision:doc.revision,gaps:{rowGapM:p.rowGapM,sideGapM:p.sideGapM,setbackM:p.setbackM},inputs:layoutInputs()}:null;
     if(typeof _spApplyManualLayoutCapture==='function')_spApplyManualLayoutCapture(doc,true);
     if(c.finance){c.finance.layoutId=doc.layoutId;c.finance.layoutRevision=doc.revision;}
@@ -84,7 +89,7 @@
         session.revision=session.data.revision;
         if(site!==identity())throw new Error('분석 현장이 변경되었습니다. 편집기를 닫고 다시 열어 주세요.');
       }
-      const params=new URLSearchParams({parentOrigin:location.origin,channel,layoutId:session.layoutId,lat:c.lat??c.center?.lat??'',lng:c.lng??c.center?.lng??'',address:address(),mode:mode(),mW:p.widthM,mH:p.heightM,mP:p.powerW,tilt:p.tiltDeg,margin:p.marginPct??val('layoutMarginPct',PFLayout.MARGIN_DEFAULT),stackRows:p.stackRows,orient:p.orientation});
+      const params=new URLSearchParams({parentOrigin:location.origin,channel,layoutId:session.layoutId,lat:c.lat??c.center?.lat??'',lng:c.lng??c.center?.lng??'',address:address(),mode:mode(),mW:p.widthM,mH:p.heightM,mP:p.powerW,tilt:p.tiltDeg,margin:p.marginPct??val('layoutMarginPct',PFLayout.marginDefault(mode()).pct),side:p.marginSide??marginSide(mode())??'all',stackRows:p.stackRows,orient:p.orientation});
       const editorUrl=new URL(window.PF_EDITOR_URL||base+'/roof-layout',location.href);params.set('backend',base);editorUrl.search=params.toString();
       if(!root.isConnected)return;
       const entry={popup:frame.contentWindow,session,identity:site,origin:editorUrl.origin,channel,base,initialized:false};editorView.entry=entry;popups.set(channel,entry);lastSession=entry;if(session.data)apply(session.data,entry);frame.src=editorUrl.href;

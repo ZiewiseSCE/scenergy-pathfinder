@@ -42,18 +42,27 @@
   // A document saved before the percentage keeps its explicit gaps until a layout parameter changes (useMarginRule).
   function inputSpec(){
     const over=roofPrepared()?.panelOverrides,base={widthM:$('mW').value,heightM:$('mH').value,powerW:$('mP').value,tiltDeg:$('tD').value,stackRows:$('pfRows').value,orientation:$('ori').value,alignment:$('layMode').value,...over};
-    return legacyGaps?{...PFLayout.spec({...base,...legacyGaps}),...over}:PFLayout.withMargin({...base,marginPct:$('pfMarginPct').value},layoutMode());
+    return legacyGaps?{...PFLayout.spec({...base,...legacyGaps}),...over}:PFLayout.withMargin({...base,marginPct:$('pfMarginPct').value,marginSide:marginSide()},layoutMode());
   }
-  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본 10%면 경계에서 안쪽으로 면적의 10%를 띄우고 그 안에 모듈을 붙여 배치합니다. 지붕·토지 모두 줄 사이 간격 없이 붙입니다.';
+  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 비워 두는 비율입니다. 기본값은 토지 0%(경계까지 배치), 지붕은 북쪽만 20%(지붕 면적의 20%를 북쪽 끝에서 비움)입니다. 지붕은 숫자를 넣을 때 북쪽만 또는 사방(둘레 전체에서 안쪽으로)을 고를 수 있습니다. 모듈은 줄 사이 간격 없이 붙여 배치합니다.';
+  // 이격 방향 (2026-11-30): north only or all round for a roof; land is always all round (its field is hidden)
+  function marginSide(){if(layoutMode()==='land')return 'all';const v=$('pfMarginSide')?.value;return v==='north'||v==='all'?v:undefined;}
+  function sideField(){const box=$('pfMarginSideBox');if(box)box.hidden=layoutMode()==='land';}
   const settings=document.createElement('div');settings.innerHTML='<label class="lb" for="pfRows">단수</label><input class="ip" id="pfRows" type="number" min="1" max="30" step="1">';$('ori').parentElement.appendChild(settings);
   // URL value, else the mode default (roof: 2 rows, land: 3 rows). rowSpacing / sideGap / setback are no longer read.
   $('pfRows').value=q.get('stackRows')??(q.get('mode')==='land'?'3':'2');
   if(oldTemplate){
     // Previous template: add the margin input here and hide its distance inputs, which no longer feed the layout.
-    const box=document.createElement('div');box.innerHTML='<label class="lb" for="pfMarginPct">이격 여유율(%)</label><input class="ip" id="pfMarginPct" type="number" min="0" max="50" step="1" value="10"><div id="pfMarginHelp" style="font-size:11px;line-height:1.5;margin-top:4px;color:var(--dm)"></div>';settings.appendChild(box);
+    const box=document.createElement('div');box.innerHTML='<label class="lb" for="pfMarginPct">이격 여유율(%)</label><input class="ip" id="pfMarginPct" type="number" min="0" max="50" step="1" value="20"><div id="pfMarginSideBox" style="margin-top:4px;"><label class="lb" for="pfMarginSide">이격 방향 (지붕)</label><select id="pfMarginSide" class="ip"><option value="north" selected>북쪽만</option><option value="all">사방</option></select></div><div id="pfMarginHelp" style="font-size:11px;line-height:1.5;margin-top:4px;color:var(--dm)"></div>';settings.appendChild(box);
+    box.querySelectorAll('input,select').forEach(e=>e.addEventListener('change',()=>settingsChanged(e)));
     for(const id of ['rG','sB']){const e=$(id);if(e?.parentElement)e.parentElement.hidden=true;}
   }
-  {const raw=q.get('margin'),n=raw===null||raw.trim()===''?NaN:Number(raw);$('pfMarginPct').value=n>=0&&n<=PFLayout.MARGIN_MAX?n:PFLayout.MARGIN_DEFAULT;}
+  // URL values (the studio's), else the mode's default: roof 북쪽 20 %, land 0 %. A URL rate without a side is all round.
+  function marginDefaults(mode){
+    const d=PFLayout.marginDefault(mode),raw=q.get('margin'),n=raw===null||raw.trim()===''?NaN:Number(raw),given=n>=0&&n<=PFLayout.MARGIN_MAX,side=q.get('side');
+    $('pfMarginPct').value=given?n:d.pct;if($('pfMarginSide'))$('pfMarginSide').value=side==='north'||side==='all'?side:given?'all':d.side;sideField();
+  }
+  marginDefaults(q.get('mode')==='land'?'land':'roof');
   function marginNote(){
     const note=$('pfMarginHelp');if(!note)return;
     if(legacyGaps){note.textContent='이전에 저장한 설계의 간격(앞뒤 '+legacyGaps.rowGapM+' m · 옆 '+legacyGaps.sideGapM+' m · 경계 '+legacyGaps.setbackM+' m)을 그대로 쓰고 있습니다. 모듈·배치 설정을 바꾸면 이격 여유율로 다시 배치합니다.';return;}
@@ -77,7 +86,7 @@
     areas=structuredClone(s.areas);pts=structuredClone(s.pts||[]);mods=structuredClone(s.mods);lastLayoutMeta=s.meta||lastLayoutMeta;cAd=s.address;cLa=s.lat;cLo=s.lng;curMo=s.mode||curMo;
     const p=s.params||{};for(const [id,key] of Object.entries({mW:'widthM',mH:'heightM',mP:'powerW',tD:'tiltDeg',pfRows:'stackRows',ori:'orientation',layMode:'alignment'})){const e=$(id);if(e&&p[key]!==undefined&&p[key]!==null)e.value=p[key];}
     // Show the saved percentage; a document without one keeps its own gaps (see inputSpec).
-    if(p.marginPct!==undefined&&p.marginPct!==null){legacyGaps=null;$('pfMarginPct').value=p.marginPct;}
+    if(p.marginPct!==undefined&&p.marginPct!==null){legacyGaps=null;$('pfMarginPct').value=p.marginPct;if($('pfMarginSide'))$('pfMarginSide').value=p.marginSide==='north'?'north':'all';}
     else legacyGaps=['rowGapM','sideGapM','setbackM'].every(k=>p[k]!==undefined&&p[k]!==null&&p[k]!==''&&Number.isFinite(Number(p[k])))?{rowGapM:p.rowGapM,sideGapM:p.sideGapM,setbackM:p.setbackM}:null;
     if(roofObstacleCheck&&roofPlan)$('tD').value=roofPlan.settings.verifiedSlopeDeg;
     areaPolys.forEach(o=>o.setMap(null));areaPolys=[];if(km){areas.forEach(ap=>{const polygon=new kakao.maps.Polygon({path:ap.map(p=>new kakao.maps.LatLng(p.lat,p.lng)),strokeWeight:2,strokeColor:'#2dd4bf',fillColor:'#06d6a0',fillOpacity:.08});polygon.setMap(km);areaPolys.push(polygon);});fPoly=areaPolys[0]||null;const g=geo();rA=g?turf.area(turf.feature(g)):0;renMods();showMeas(true);uSt();ec(4,areas.length>0);ec(5,true);sn(2,areas.length>0);}
@@ -323,12 +332,13 @@
     for(const [id,on,name] of [['mR',!land,'ar'],['mL',land,'al']]){const b=$(id);if(!b)continue;b.className=on?name:'';b.setAttribute('aria-pressed',String(on));
       // Inside the studio the installation type belongs to the main page: switching here would wipe the open design.
       b.disabled=initialized&&!on;b.title=initialized&&!on?'설치 유형(지붕·토지)은 메인 화면에서 바꿉니다.':'';}
-    text('hI',land?'🌿':'🏠');text('hT',land?'토지 패널 배치':'지붕 패널 배치');text('s1L',land?'토지 선택':'지붕 선택');text('s2L',land?'토지 영역 그리기':'영역 그리기');
+    sideField();text('hI',land?'🌿':'🏠');text('hT',land?'토지 패널 배치':'지붕 패널 배치');text('s1L',land?'토지 선택':'지붕 선택');text('s2L',land?'토지 영역 그리기':'영역 그리기');
   }
   // Mode defaults (roof: tilt 10 / 2 rows / roof line, land: tilt 15 / 3 rows / south, both landscape) unless the URL gives a value.
   function modeDefaults(mode){
     const land=mode==='land',set=(id,value)=>{const e=$(id);if(e)e.value=value;};
     set('tD',q.get('tilt')??q.get('tD')??(land?'15':'10'));set('pfRows',q.get('stackRows')??(land?'3':'2'));set('ori',q.get('orient')??'landscape');set('layMode',land?'south':'roof');
+    marginDefaults(land?'land':'roof');
   }
   window.setMode=function(mode){
     mode=mode==='land'?'land':'roof';if(mode===layoutMode())return;

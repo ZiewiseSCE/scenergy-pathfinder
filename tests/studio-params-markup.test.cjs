@@ -41,7 +41,7 @@ const roofSelect=html.slice(html.indexOf('<select id="sim3dRoofTypeSel"'),html.i
 assert.match(roofSelect,/<option value="flat" selected>평지붕/);assert.equal((roofSelect.match(/ selected/g)||[]).length,1);
 for(const kind of ['gable','shed','mansard'])assert.ok(roofSelect.includes('<option value="'+kind+'">'),kind+' stays selectable');
 assert.doesNotMatch(html,/\|\|\s*"gable"/,'No fallback picks a gable roof');assert.doesNotMatch(html,/\?"flat":"gable"/,'No size rule infers a gable roof');
-const slider=tagOf('sim3dMarginSlider');assert.ok(slider);for(const attribute of ['type="range"','min="0"','max="50"','step="1"','value="10"','onchange="SolarSim3D.updateLayout()"'])assert.ok(slider.includes(attribute),attribute);
+const slider=tagOf('sim3dMarginSlider');assert.ok(slider);for(const attribute of ['type="range"','min="0"','max="50"','step="1"','value="20"','onchange="SolarSim3D.updateLayout()"'])assert.ok(slider.includes(attribute),attribute);
 assert.ok(tagOf('sim3dMarginVal'));assert.match(html,/<span>이격 여유율<\/span><b id="sim3dMarginInfo">/);
 for(const id of ['sim3dRowGapSlider','sim3dPanelGapSlider','sim3dRowGapVal','sim3dPanelGapVal','sim3dRowGap','sim3dGableCoverSel','sim3dGableCoverLabel','sim3dInvCapSel'])assert.equal(tagOf(id),null,id+' is removed');
 assert.equal(html.includes('recommendSpacing'),false);assert.equal(html.includes('_sim3dRowGapManual'),false);assert.equal(html.includes('<span>행간 거리</span>'),false);
@@ -57,7 +57,7 @@ const targets=guide.flatMap(f=>f.steps.map(s=>s.target));
 assert.equal(targets.includes('#rowSpacing'),false);assert.ok(targets.includes('#layoutMarginPct'));
 const hardware=guide.find(f=>f.id==='hardware'),editor=guide.find(f=>f.id==='editor');
 for(const step of hardware.steps)assert.ok(tagOf(step.target.slice(1)),step.target+' exists in the studio');
-assert.match(hardware.steps.find(s=>s.target==='#layoutMarginPct').text,/이격 여유율\(%\).*기본 10%/);assert.match(hardware.steps[0].text,/크기·출력/);
+assert.match(hardware.steps.find(s=>s.target==='#layoutMarginPct').text,/이격 여유율\(%\).*기본값은 토지 0%.*지붕은 북쪽만 20%/);assert.match(hardware.steps[0].text,/크기·출력/);
 assert.match(editor.steps[0].text,/상세 그리기 \(수동 배치\)/);assert.match(editor.steps.map(s=>s.text).join(' '),/설치 제외\(제척\) 영역/);
 assert.ok(editor.aliases.includes('수동 배치')&&editor.aliases.includes('상세 그리기'));
 assert.equal(JSON.stringify(guide).includes('앞뒤·좌우 간격'),false,'No guide text explains the removed gap inputs');
