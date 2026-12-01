@@ -14,6 +14,7 @@
     ...(p.edgePct===undefined||p.edgePct===null||p.edgePct===''?{}:{edgePct:number(p.edgePct,'이격 여유율',0,MARGIN_MAX)}),
     ...(p.marginSide==='north'||p.marginSide==='all'?{marginSide:p.marginSide}:{}),
     ...(ROOF_FORMS.includes(p.roofForm)?{roofForm:p.roofForm}:{}),
+    ...(ROOF_MOUNTS.includes(p.roofMount)?{roofMount:p.roofMount}:{}),
     ...(p.roofPitchDeg===undefined||p.roofPitchDeg===null||p.roofPitchDeg===''?{}:{roofPitchDeg:number(p.roofPitchDeg,'지붕 경사',0,ROOF_PITCH_MAX)}),
     ...(p.northExtraPct===undefined||p.northExtraPct===null||p.northExtraPct===''?{}:{northExtraPct:number(p.northExtraPct,'북쪽면 추가 비움',0,MARGIN_MAX)}),
     ...(p.shadeGapM===undefined||p.shadeGapM===null||p.shadeGapM===''?{}:{shadeGapM:number(p.shadeGapM,'그림자 간격',0,100)})};}
@@ -52,7 +53,17 @@
   // both ends (postSpan); the lowest post of a raised table POST_BASE_M (the drawings 974~1,133 mm); modules parallel to the roof
   // on FLUSH_POST_M rails; POST_CHECK_M: above it the report asks for the structural check (the drawings' posts reach 2~3 m).
   // SHADE_ANGLE_DEG: the winter sun line of the drawings' section (23°) that sets where each north-face table stands (calculate()).
-  const ROOF_FORMS=['auto','flat','gable-ew','gable-ns'],ROOF_PITCH_DEFAULT=10,ROOF_PITCH_MAX=45,NORTH_EXTRA_PCT=20,POST_BASE_M=1,FLUSH_POST_M=.3,POST_STEP_M=3,POST_CHECK_M=2.5,SHADE_ANGLE_DEG=23;
+  const ROOF_FORMS=['auto','flat','gable-ew','gable-ns'],ROOF_PITCH_DEFAULT=10,ROOF_PITCH_MAX=45,NORTH_EXTRA_PCT=20,POST_BASE_M=1,FLUSH_POST_M=.3,POST_STEP_M=3,POST_CHECK_M=2.5,SHADE_ANGLE_DEG=23,
+    ROOF_MOUNTS=['tables','flush'],FLUSH_AISLE_M=.6;
+  // Tables and the winter sun everywhere (owner, 2026-12-01 evening, with a plan of a ridge north-south and a photo of a built
+  // roof: "실제 어레이(판당) 이격(23도 음영) 공간이 적용되야하고 … 동서지붕도 그림자 이격(거리)가 필요해....다만, 북향만큼 뒤로 기울어진게
+  // 아니라 구조물 다리가 높이가 수평을 이루므로, 이격(거리)는 평지 개념으로"): tables on a level base (a ridge north-south's level
+  // tables, a flat roof's) stand shadeGap apart — the top edge rises depth × sin tilt over the front edge and the 23° line from it
+  // reaches the level base that far / tan 23° behind. roofMount (the same message: "꼭 세우지 않고 붙이는 형식도 분석에서
+  // 옵션선택 가능하게하고 기본값은 이렇게 샘플사진처럼 … 경사면을 따라 붙이면 그림자 이격(거리)는 필요 없고, 유지보수 통로는 필요합니다"):
+  // 'tables' (세움, the default) or 'flush' (붙임: every face of a ㅅ roof covered parallel to the roof, tables of stackRows rows
+  // along the ridge with a FLUSH_AISLE_M maintenance aisle between them; a flat roof has no slope to follow and keeps its tables).
+  function shadeGap(depthM,tiltDeg){return Math.round(Math.max(0,depthM)*Math.sin(tiltDeg*Math.PI/180)/Math.tan(SHADE_ANGLE_DEG*Math.PI/180)*1000)/1000;}
   function postSpan(runM){const r=Math.max(0,runM);if(r<=POST_STEP_M+1e-9)return {count:2,step:r,span:r,over:0};
     const n=Math.floor(r/POST_STEP_M+1e-9)+1;return {count:n,step:POST_STEP_M,span:(n-1)*POST_STEP_M,over:(r-(n-1)*POST_STEP_M)/2};}
   // the tallest post of a table facing south on a roof falling away under it: lowest post + post span × (tan pitch + tan tilt)
@@ -139,6 +150,11 @@
     if(shaded.length)parts.push(short?'북쪽면 '+shaded[0].shadeDeg+'° 그림자선 간격':'ㅅ자 지붕 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 '+shaded[0].shadeDeg+'° 선이 닿는 곳부터 세움(시공 도면 방식)');
     else if(north.length)parts.push(short?'북쪽면 추가 '+north[0].extraPct+'% 비움':north[0].spread?'ㅅ자 지붕 북쪽면은 면적의 '+north[0].extraPct+'%를 테이블 사이에 추가로 비움'
       :'ㅅ자 지붕 북쪽면은 북쪽 끝 면적의 '+north[0].extraPct+'% 추가 비움');
+    // tables on a level base 23° apart; a roof covered flush keeps a maintenance aisle between its tables (2026-12-01 evening)
+    const level=(roofs||[]).flatMap(r=>(r.faces||[]).filter(f=>f.face!=='north'&&f.shadeDeg>0&&f.shadeGapM>0&&f.panels));
+    if(level.length)parts.push(short?'테이블 앞뒤 '+length(level[0].shadeGapM)+'('+level[0].shadeDeg+'° 그림자)':'남향 테이블 앞뒤 '+length(level[0].shadeGapM)+'(겨울 해 '+level[0].shadeDeg+'° 그림자, 수평 받침 기준)');
+    const flushed=(roofs||[]).flatMap(r=>(r.faces||[]).filter(f=>f.mount==='flush'&&f.aisleM>0&&f.panels));
+    if(flushed.length)parts.push(short?'붙임 · 점검 통로 '+length(flushed[0].aisleM):'경사면에 붙임(그림자 간격 없음) · 테이블마다 점검 통로 '+length(flushed[0].aisleM));
     if(p.aisleEvery)parts.push(short?'통로 '+length(p.aisleM)+'·'+p.aisleEvery+'장마다':'통로 '+length(p.aisleM)+'(모듈 '+p.aisleEvery+'장마다)');
     if(p.rowAisleEvery)parts.push(short?'앞뒤 통로 '+length(p.rowAisleM)+'·'+p.rowAisleEvery+'줄마다':'앞뒤 통로 '+length(p.rowAisleM)+'('+p.rowAisleEvery+'줄마다)');
     // A layout saved before 2026-11-12 has no shadeGapM: a row gap above the module gap was the shade pitch.
@@ -151,7 +167,7 @@
   const FACE_NAMES={south:'남쪽면',north:'북쪽면',east:'동쪽면',west:'서쪽면',flat:''};
   function roofText(r){if(!r)return '';const est=r.source==='choice'?'':' (추정)';const count=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'장';
     if(r.form!=='gable')return '평지붕'+est+' · '+count((r.faces||[]).reduce((n,f)=>n+f.panels,0));
-    const faces=(r.faces||[]).map(f=>FACE_NAMES[f.face]+' '+count(f.panels)+(!f.panels?'':f.face==='north'?'(남향 거치, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)'
+    const faces=(r.faces||[]).map(f=>FACE_NAMES[f.face]+' '+count(f.panels)+(!f.panels?'':f.mount==='flush'&&f.aisleM?'(지붕 따라 붙임)':f.face==='north'?'(남향 거치, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)'
       :f.mount==='level'?'(남향 수평 테이블, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)':f.mount==='plane'?'(남향 '+f.tiltDeg+'° 한 면, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)':''));
     return 'ㅅ자 · '+(r.ridge==='ew'?'용마루 동서':'용마루 남북')+est+' · 경사 '+r.pitchDeg+'°'+(r.source==='choice'?'':' 추정')+' · '+faces.join(' · ');}
   function cross(a,b,c){return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);}
@@ -487,9 +503,10 @@
       // (trimStubs) and the rows as a block are balanced between the two ends of the field, so the free strip neither
       // collects on one side nor is broken by a few modules.
       // Arrays that must be whole rectangles (arrayPacking 'rectangular') keep one lattice, which is centred as a block.
-      function fill(usable,pr,tilt,azimuth,extra,roofIndex){
+      // rowGap: the free depth between two tables (a roof's 23° gap, a flush roof's aisle); else the spec's row gap
+      function fill(usable,pr,tilt,azimuth,extra,roofIndex,rowGap){
         if(!usable.length)return [];
-        const h=slopeM*Math.cos(tilt*Math.PI/180),blockH=rows*h,stepY=blockH+p.rowGapM;
+        const h=slopeM*Math.cos(tilt*Math.PI/180),blockH=rows*h,stepY=blockH+(rowGap??p.rowGapM);
         const ring=usable.flatMap(part=>part[0]),xs=ring.map(q=>q[0]),ys=ring.map(q=>q[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),room=maxPanels-panels.length;
         let best=[],bestGroups=Infinity,bestLean=Infinity,bestBox=null,bestAt=null;
         // One pass: the modules of the layout whose first row band starts at y0 (and, for one lattice, first column at x0).
@@ -566,7 +583,19 @@
             depthM:r2(Math.max(...ys)-Math.min(...ys)),insetM:edgeInsetM[si]??0};
           const across=(fs,side)=>{const v=fs.flatMap(f=>f.geometry.coordinates[0].slice(0,4).map(c=>pr.forward(c)[1]));if(!v.length)return {nearM:0,spanM:0};
             const lo=Math.min(...v),hi=Math.max(...v);return {nearM:r2(side>0?lo-ridgeY:ridgeY-hi),spanM:r2(hi-lo)};};
-          if(ridge==='ew'){
+          if(p.roofMount==='flush'){
+            // 붙임: both faces parallel to the roof (tilt = pitch, each facing down its own face), tables of `rows` module rows
+            // along the ridge with a FLUSH_AISLE_M maintenance aisle between them; no shade gap; rails FLUSH_POST_M.
+            const tp=Math.tan(form.pitchDeg*Math.PI/180),run=rows*slopeM*Math.cos(form.pitchDeg*Math.PI/180);
+            const nameOf=(az,side)=>ridge==='ew'?(side>0?'north':'south'):az<180?'east':'west';
+            const a=fill(up,pr,form.pitchDeg,azUp,{face:nameOf(azUp,1)},si,FLUSH_AISLE_M);panels.push(...a);
+            const b=limited?[]:fill(down,pr,form.pitchDeg,azDown,{face:nameOf(azDown,-1)},si,FLUSH_AISLE_M);panels.push(...b);
+            const face=(fs,az,side)=>{const at=across(fs,side);return {face:nameOf(az,side),mount:'flush',azimuthDeg:az,tiltDeg:form.pitchDeg,panels:fs.length,
+              postMinM:fs.length?FLUSH_POST_M:0,postMaxM:fs.length?FLUSH_POST_M:0,runM:r2(run),...at,...tablesOf(fs,pr,run),aisleM:FLUSH_AISLE_M,
+              topAboveRidgeM:fs.length?r2(FLUSH_POST_M-at.nearM*tp):null};};
+            const fa=face(a,azUp,1),fb=face(b,azDown,-1);
+            info.faces.push(...(ridge==='ew'?[fb,fa]:[fa,fb]));
+          }else if(ridge==='ew'){
             // South face: one plane at the steeper of the roof and the module tilt (parallel to a roof as steep as the tilt). Its
             // length is chosen with the north face (the drawings: the south table stops about 3 m short of the ridge so that the
             // sun line over its top lets two north tables stand): filled to the ridge, or with one module row after another (up to
@@ -611,27 +640,34 @@
             // Each half filled with rows running across the ridge (frame turned a right angle), the modules tilted toward the
             // end of the ridge that looks south; a table is level along its row: post POST_BASE_M at its ridge end, + span ×
             // tan pitch at its eave end, the back post + table depth × tan tilt.
+            // Rows stand the level-ground 23° gap apart along the ridge (owner: "이격(거리)는 평지 개념으로").
             const k=Math.sin(angle)<0?1:-1,azS=azimuthOf(Math.atan2(k*Math.cos(angle),k*Math.sin(angle))*180/Math.PI),pr2=frameAt(source,angle+Math.PI/2);
-            const level=(half,name)=>fill(half.map(rings=>rings.map(r=>r.map(q=>pr2.forward(pr.inverse(q))))),pr2,p.tiltDeg,azS,{face:name},si);
+            const gapNS=Math.max(p.rowGapM,shadeGap(rows*slopeM,p.tiltDeg));
+            const level=(half,name)=>fill(half.map(rings=>rings.map(r=>r.map(q=>pr2.forward(pr.inverse(q))))),pr2,p.tiltDeg,azS,{face:name},si,gapNS);
             const nameUp=azUp<180?'east':'west',nameDown=azDown<180?'east':'west';
             const a=level(up,nameUp);panels.push(...a);
             const b=limited?[]:level(down,nameDown);panels.push(...b);
             const run=rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180),tp=Math.tan(form.pitchDeg*Math.PI/180),tt=Math.tan(p.tiltDeg*Math.PI/180);
             const half=(fs,name,side)=>{const at=across(fs,side),pe=postSpan(at.spanM),pn=postSpan(run),post=fs.length?r2(POST_BASE_M+pe.span*tp+pn.span*tt):0;
               return {face:name,mount:'level',azimuthDeg:azS,tiltDeg:p.tiltDeg,panels:fs.length,runM:r2(run),postMinM:fs.length?POST_BASE_M:0,postMaxM:post,...at,
+                shadeDeg:SHADE_ANGLE_DEG,shadeGapM:gapNS,...tablesOf(fs,pr2,run),
                 topAboveRidgeM:fs.length?r2(POST_BASE_M+(run-pn.over)*tt-(at.nearM+pe.over)*tp):null};};
             info.faces.push(half(a,nameUp,1),half(b,nameDown,-1));
           }
           info.postMaxM=Math.max(0,...info.faces.map(f=>f.postMaxM));info.postCheck=info.postMaxM>POST_CHECK_M;roofFaces.push(info);
         }else{
-          const pr=projection(source,p.alignment),usable=mine.map(part=>part.map(r=>r.map(pr.forward))),az=azimuthOf(180-pr.angle*180/Math.PI);
-          const best=fill(usable,pr,p.tiltDeg,az,form?{face:'flat'}:{},si);panels.push(...best);
+          // a flat roof's tables face the side of the roof line nearest to south (rows within 45° of east-west), as a ㅅ roof's
+          const line=projection(source,p.alignment),pr=form&&p.alignment==='roof'&&Math.abs(line.angle)>Math.PI/4+1e-12?frameAt(source,line.angle<0?line.angle+Math.PI/2:line.angle-Math.PI/2):line;
+          const usable=mine.map(part=>part.map(r=>r.map(pr.forward))),az=azimuthOf(180-pr.angle*180/Math.PI);
+          // a flat roof's tables stand the level-ground 23° gap apart (owner, 2026-12-01 evening)
+          const gapFlat=form?Math.max(p.rowGapM,shadeGap(rows*slopeM,p.tiltDeg)):undefined;
+          const best=fill(usable,pr,p.tiltDeg,az,form?{face:'flat'}:{},si,gapFlat);panels.push(...best);
           if(form){
             // a flat roof's tables stand on their own frames: the back post lifts the stack's slope by the tilt
             const post=best.length?postHeight(rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180),0,p.tiltDeg):0;
             const fy=best.flatMap(f=>f.geometry.coordinates[0].slice(0,4).map(c=>pr.forward(c)[1])),oy=pr.rings[0].map(q=>q[1]);
             roofFaces.push({roof:si,form:'flat',source:form.source,pitchDeg:0,depthM:r2(Math.max(...oy)-Math.min(...oy)),insetM:edgeInsetM[si]??0,
-              faces:[{face:'flat',mount:'tables',azimuthDeg:az,tiltDeg:p.tiltDeg,panels:best.length,postMinM:best.length?POST_BASE_M:0,postMaxM:post,...tablesOf(best,pr,rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180)),runM:r2(rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180)),spanM:fy.length?r2(Math.max(...fy)-Math.min(...fy)):0}],postMaxM:post,postCheck:post>POST_CHECK_M});
+              faces:[{face:'flat',mount:'tables',azimuthDeg:az,tiltDeg:p.tiltDeg,panels:best.length,postMinM:best.length?POST_BASE_M:0,postMaxM:post,shadeDeg:SHADE_ANGLE_DEG,shadeGapM:gapFlat,...tablesOf(best,pr,rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180)),runM:r2(rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180)),spanM:fy.length?r2(Math.max(...fy)-Math.min(...fy)):0}],postMaxM:post,postCheck:post>POST_CHECK_M});
           }
         }
         if(limited)break;
@@ -655,6 +691,6 @@
   function filterContained(g,p,panels,turf,keepouts=[]){const parts=prepare(g,spec(p),turf,keepouts).map(r=>projection(r,'south'));return panels.filter(panel=>parts.some(pr=>inside(pr.rings,inset(panel.geometry.coordinates[0].slice(0,4).map(pr.forward)))));}
   // MARGIN_DEFAULT: the roof default rate, for a page published before 2026-11-30 (it read one default for both modes)
   return {VERSION,ENGINE,MARGIN_DEFAULTS,marginDefault,MARGIN_DEFAULT:MARGIN_DEFAULTS.roof.pct,MARGIN_MAX,SUN_ALTITUDE_DEG,CLAMP_GAP_M,ZONE_MAX,ZONE_VERTEX_MAX,ZONE_MIN_AREA_M2,PATH_WIDTH_MIN,PATH_WIDTH_MAX,PATH_WIDTH_DEFAULT,
-    ROOF_FORMS,ROOF_PITCH_DEFAULT,ROOF_PITCH_MAX,NORTH_EXTRA_PCT,POST_BASE_M,FLUSH_POST_M,POST_STEP_M,POST_CHECK_M,SHADE_ANGLE_DEG,postSpan,postHeight,roofForm,frameAt,clipHalf,areaOf,farCut,roofText,
+    ROOF_FORMS,ROOF_PITCH_DEFAULT,ROOF_PITCH_MAX,NORTH_EXTRA_PCT,POST_BASE_M,FLUSH_POST_M,POST_STEP_M,POST_CHECK_M,SHADE_ANGLE_DEG,ROOF_MOUNTS,FLUSH_AISLE_M,shadeGap,postSpan,postHeight,roofForm,frameAt,clipHalf,areaOf,farCut,roofText,
     number,spec,marginGaps,withMargin,edgeInset,northStrip,latticeShare,gapText,spans,bandTables,alignTables,bandFill,trimStubs,STUB_SHARE,geometry,zoneFromStroke,validZone,panelAt,calculate,canPlace,filterContained,inside,overlaps};
 });

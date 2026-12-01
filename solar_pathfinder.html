@@ -6,7 +6,7 @@
 <!-- 보안 정책: 외부 리소스 허용 -->
 <meta content="upgrade-insecure-requests" http-equiv="Content-Security-Policy"/>
 <title>SCEnergy 태양광 Pathfinder</title>
-<script src="assets/pathfinder/runtime-feedback.js?v=7e8ce771a2999362"></script>
+<script src="assets/pathfinder/runtime-feedback.js?v=8ae467856fd674af"></script>
 <script src="assets/pathfinder/finance-preferences.js?v=3252ed3839f0294e"></script>
 <link href="/favicon.ico" rel="icon" type="image/x-icon"/>
 <link href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;☀️&lt;/text&gt;&lt;/svg&gt;" rel="icon"/>
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/pathfinder/tailwind.css?v=cf6e6e2387c32f36"/>
 <!-- Kakao Maps JS SDK: loaded dynamically via loadClientConfig() -->
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
-<script src="assets/pathfinder/turf-7.1.0.min.js?v=7e8ce771a2999362"></script>
+<script src="assets/pathfinder/turf-7.1.0.min.js?v=8ae467856fd674af"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
         body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: 'Pretendard', sans-serif; }
@@ -781,18 +781,18 @@ select option{color:#0f172a;background:#ffffff;}
 #headerShadowBtn{background:rgba(245,158,11,.1);color:#f59e0b;border-color:rgba(245,158,11,.4);}
 #headerShadowBtn:hover{background:rgba(245,158,11,.25);}
 </style>
-</link><script src="assets/pathfinder/layout-core.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/layout-client.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/map-layers.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/device-registration.js?v=7e8ce771a2999362"></script><script src="assets/pathfinder/license-session.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/http-client.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/data-mode.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/check-wording.js?v=7e8ce771a2999362"></script>
+</link><script src="assets/pathfinder/layout-core.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/layout-client.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/map-layers.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/device-registration.js?v=8ae467856fd674af"></script><script src="assets/pathfinder/license-session.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/http-client.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/data-mode.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/check-wording.js?v=8ae467856fd674af"></script>
 <link rel="stylesheet" href="assets/pathfinder/workspace-nav.css?v=dc0dc0ab47d9f8ef">
-<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=7e8ce771a2999362"/>
-<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=7e8ce771a2999362"/>
-<link rel="stylesheet" href="assets/pathfinder/family-studio.css?v=7e8ce771a2999362"/>
-<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=7e8ce771a2999362"/>
+<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=8ae467856fd674af"/>
+<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=8ae467856fd674af"/>
+<link rel="stylesheet" href="assets/pathfinder/family-studio.css?v=8ae467856fd674af"/>
+<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=8ae467856fd674af"/>
 </head>
 <body class="bg-gray-100 pf-actions pf-studio pf-family">
 <!-- Public Access Key Modal -->
@@ -892,7 +892,7 @@ select option{color:#0f172a;background:#ffffff;}
 <div class="grid grid-cols-2 gap-2 mb-2"><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold">모듈 출력(W)</label><input aria-label="모듈 출력(W)" class="w-full border p-1 rounded text-center text-slate-900 placeholder-slate-400" id="modPower" onchange="window.onLayoutParamInput(this)" placeholder="모듈 출력(W)" readonly="" title="모듈 출력(W)" type="number" value="640"/></div><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold">설치 각도(°)</label><input aria-label="설치 각도(°)" class="w-full border p-1 rounded text-center text-slate-900 placeholder-slate-400" id="installAngle" onchange="window.onLayoutParamInput(this)" placeholder="설치 각도(°)" title="설치 각도(°). 기본값: 지붕 12° / 토지 15°" type="number" value="12"/></div></div>
 <div class="grid grid-cols-2 gap-2 mb-2"><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold">어레이 세로단수(행)</label><input aria-label="어레이 세로단수(행)" class="w-full border p-1 rounded text-center text-slate-900 placeholder-slate-400" id="arrayStackRows" onchange="window.onLayoutParamInput(this)" placeholder="어레이 세로단수" step="1" min="1" max="8" title="랙에 세로로 쌓이는 모듈 단수. 기본값: 지붕 2단 / 토지 3단" type="number" value="2"/></div><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold">모듈 배치 방향</label><select aria-label="모듈 배치 방향" class="w-full border p-1 rounded text-center text-slate-900" id="moduleOrient" onchange="window.onLayoutParamInput(this)"><option value="landscape">가로(긴쪽 눕힘)</option><option value="portrait" selected>세로(긴쪽 세움)</option></select></div></div>
 <!-- The one spacing parameter: gaps and walkways come from this share of the area (PFLayout.withMargin). -->
-<div class="grid grid-cols-2 gap-2"><div class="col-span-2"><label class="block mb-0.5 text-[10px] text-slate-700 font-bold" for="layoutMarginPct">이격 여유율(%)</label><input aria-label="이격 여유율(%)" class="w-full border p-1 rounded text-center text-slate-900 placeholder-slate-400" id="layoutMarginPct" max="50" min="0" onchange="window.onLayoutParamInput(this)" placeholder="이격 여유율(%)" step="1" title="경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕 10%, 토지 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&amp;M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식)." type="number" value="10"/><div class="text-[10px] text-slate-500 mt-1">경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕 10%, 토지 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&amp;M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식).</div></div><div class="col-span-2" id="layoutRoofFormBox"><div class="grid grid-cols-2 gap-2"><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold" for="layoutRoofForm">지붕 형태 (지붕)</label><select aria-label="지붕 형태 (지붕)" class="w-full border p-1 rounded text-center text-slate-900" id="layoutRoofForm" onchange="window.onLayoutParamInput(this)" title="자동: 항공영상(용마루선·두 면의 밝기 차)과 건축물 구조로 지붕마다 추정합니다. 용마루가 동서면 남쪽면은 한 면으로(지붕이 설치각보다 완만하면 설치각으로 세움), 북쪽면은 테이블마다 남향으로 세워 포스트로 받치고 앞 테이블(첫 줄은 남쪽면) 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식). 용마루가 남북이면 양쪽 면 모두 남향 테이블을 수평으로 놓습니다(처마 쪽 포스트가 높아짐)."><option selected value="auto">자동(지도 추정)</option><option value="flat">평지붕</option><option value="gable-ew">ㅅ자 · 용마루 동서</option><option value="gable-ns">ㅅ자 · 용마루 남북</option></select></div><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold" for="layoutRoofPitch">지붕 경사(°)</label><input aria-label="지붕 경사(°)" class="w-full border p-1 rounded text-center text-slate-900 placeholder-slate-400" id="layoutRoofPitch" max="45" min="0" onchange="window.onLayoutParamInput(this)" placeholder="추정" step="1" title="지도로는 잴 수 없어 건축물 구조로 추정합니다(철골 6°, 조적 20°, 목조 25°). 숫자를 넣으면 그 값으로 배치합니다." type="number" value=""/></div></div></div></div>
+<div class="grid grid-cols-2 gap-2"><div class="col-span-2"><label class="block mb-0.5 text-[10px] text-slate-700 font-bold" for="layoutMarginPct">이격 여유율(%)</label><input aria-label="이격 여유율(%)" class="w-full border p-1 rounded text-center text-slate-900 placeholder-slate-400" id="layoutMarginPct" max="50" min="0" onchange="window.onLayoutParamInput(this)" placeholder="이격 여유율(%)" step="1" title="경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕 10%, 토지 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&amp;M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식)." type="number" value="10"/><div class="text-[10px] text-slate-500 mt-1">경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕 10%, 토지 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&amp;M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식).</div></div><div class="col-span-2" id="layoutRoofFormBox"><div class="grid grid-cols-2 gap-2"><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold" for="layoutRoofForm">지붕 형태 (지붕)</label><select aria-label="지붕 형태 (지붕)" class="w-full border p-1 rounded text-center text-slate-900" id="layoutRoofForm" onchange="window.onLayoutParamInput(this)" title="자동: 항공영상(용마루선·두 면의 밝기 차)과 건축물 구조로 지붕마다 추정합니다. 용마루가 동서면 남쪽면은 한 면으로(지붕이 설치각보다 완만하면 설치각으로 세움), 북쪽면은 테이블마다 남향으로 세워 포스트로 받치고 앞 테이블(첫 줄은 남쪽면) 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식). 용마루가 남북이면 양쪽 면 모두 남향 테이블을 수평으로 놓고(처마 쪽 포스트가 높아짐) 테이블 사이를 평지처럼 겨울 해 23° 그림자 거리만큼 띄웁니다. 평지붕도 남향 테이블을 같은 거리로 띄웁니다."><option selected value="auto">자동(지도 추정)</option><option value="flat">평지붕</option><option value="gable-ew">ㅅ자 · 용마루 동서</option><option value="gable-ns">ㅅ자 · 용마루 남북</option></select></div><div><label class="block mb-0.5 text-[10px] text-slate-700 font-bold" for="layoutRoofPitch">지붕 경사(°)</label><input aria-label="지붕 경사(°)" class="w-full border p-1 rounded text-center text-slate-900 placeholder-slate-400" id="layoutRoofPitch" max="45" min="0" onchange="window.onLayoutParamInput(this)" placeholder="추정" step="1" title="지도로는 잴 수 없어 건축물 구조로 추정합니다(철골 6°, 조적 20°, 목조 25°). 숫자를 넣으면 그 값으로 배치합니다." type="number" value=""/></div><div class="col-span-2"><label class="block mb-0.5 text-[10px] text-slate-700 font-bold" for="layoutRoofMount">설치 방식 (지붕)</label><select aria-label="설치 방식 (지붕)" class="w-full border p-1 rounded text-center text-slate-900" id="layoutRoofMount" onchange="window.onLayoutParamInput(this)" title="세움: 남향 테이블을 포스트로 세우고, 테이블 사이는 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 거리만큼 띄웁니다(수평 받침이면 평지 기준). 붙임: ㅅ자 지붕의 경사면에 그대로 붙여 그림자 간격 없이 깔고, 테이블(모듈 2줄)마다 점검 통로 60cm를 둡니다. 평지붕은 경사가 없어 항상 세움입니다."><option selected value="tables">세움(남향 테이블 · 기본)</option><option value="flush">붙임(경사면 그대로)</option></select></div></div></div></div>
 </div>
 <div class="bg-green-50 p-2 rounded border border-green-200">
 <div class="flex items-center justify-between gap-2 mb-2"><span class="text-xs font-bold">사업성 기본값 · 직접 조정</span><button type="button" id="pfRoofDefaultsBtn" class="text-xs border rounded px-2 py-1 bg-white" onclick="window.applyRoofFinanceDefaults()">지붕 기준값으로 초기화</button></div>
@@ -5150,8 +5150,8 @@ window.toggleSidebar = function(){
 // session is kept (explicit flag on the input); everything else follows the table.
 const PF_MODE_DEFAULTS = {
   // 이격 여유율: all round; roof 10 % since 2026-12-01 (closest to a built site), land 20 % (room for O&M aisles).
-  // A roof's form is read per roof (자동) unless chosen; its pitch is estimated unless typed.
-  roof: { installAngle: 12, arrayStackRows: 2, moduleOrient: "portrait", layoutMarginPct: 10, layoutRoofForm: "auto", layoutRoofPitch: "", costPerKw: 100, rec: 40 },
+  // A roof's form is read per roof (자동) unless chosen; its pitch is estimated unless typed; 설치 방식 세움 unless 붙임 is chosen.
+  roof: { installAngle: 12, arrayStackRows: 2, moduleOrient: "portrait", layoutMarginPct: 10, layoutRoofForm: "auto", layoutRoofPitch: "", layoutRoofMount: "tables", costPerKw: 100, rec: 40 },
   land: { installAngle: 15, arrayStackRows: 3, moduleOrient: "landscape", layoutMarginPct: 20, costPerKw: 150, rec: 30 }
 };
 function pfParamUserEdited(input){
@@ -5176,7 +5176,7 @@ window.pfApplyModeDefaults = function(){
 };
 function pfModeDefaultsSummary(applied){
   const shown = id => el(id)?.value ?? applied.defaults[id];
-  return `${applied.mode === "land" ? "토지" : "지붕"} 모드: 경사 ${shown("installAngle")}° · ${shown("arrayStackRows")}단 · 이격 여유율 ${shown("layoutMarginPct")}%${applied.mode !== "land" ? " · 지붕 형태 " + (el("layoutRoofForm")?.selectedOptions?.[0]?.textContent || "자동(지도 추정)") : ""} · 시공비 ${shown("costPerKw")}만/kW · REC 환산 ${shown("rec")}원/kWh`
+  return `${applied.mode === "land" ? "토지" : "지붕"} 모드: 경사 ${shown("installAngle")}° · ${shown("arrayStackRows")}단 · 이격 여유율 ${shown("layoutMarginPct")}%${applied.mode !== "land" ? " · 지붕 형태 " + (el("layoutRoofForm")?.selectedOptions?.[0]?.textContent || "자동(지도 추정)") + " · 설치 방식 " + (el("layoutRoofMount")?.selectedOptions?.[0]?.textContent || "세움(남향 테이블 · 기본)") : ""} · 시공비 ${shown("costPerKw")}만/kW · REC 환산 ${shown("rec")}원/kWh`
     + (applied.kept.length ? " (직접 수정한 값은 유지)" : "");
 }
 // A layout parameter the user changed: remember that it is theirs, then lay out again.
@@ -5195,7 +5195,7 @@ window.onLayoutParamInput = function(input){
     input.value = raw === "" || !Number.isFinite(n) ? "" : String(Math.min(45, Math.max(0, n)));
   }
   // 지붕 형태 / 지붕 경사 changed: the open 3D scene lays out again with the studio's values
-  if(input?.id === "layoutRoofForm" || input?.id === "layoutRoofPitch") window.SolarSim3D?.syncMargin?.(el("layoutMarginPct")?.value);
+  if(input?.id === "layoutRoofForm" || input?.id === "layoutRoofPitch" || input?.id === "layoutRoofMount") window.SolarSim3D?.syncMargin?.(el("layoutMarginPct")?.value);
   return window.reCalculate();
 };
 // The page starts in roof mode with the roof row of the table.
@@ -17800,7 +17800,7 @@ if(_prevSwitchTab3d){
 })();
 </script>
 <!-- ── 그림자 시뮬레이션 모듈 ── -->
-<script src="assets/pathfinder/shadow-base.js?v=7e8ce771a2999362"></script>
+<script src="assets/pathfinder/shadow-base.js?v=8ae467856fd674af"></script>
 <script>
 (function(){
 "use strict";
@@ -17970,8 +17970,8 @@ if(typeof _origRenderAiFinal==='function'){
 })();
 </script>
 <!-- [신규 2026-04-30] AI 비서 채팅 모듈 — 헤더 옆 💬 AI 비서 버튼 + 우측 슬라이드 패널 자동 주입 -->
-<script src="assets/pathfinder/solbi-context.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/solbi-chat-cancel.js?v=7e8ce771a2999362"></script><script src="assets/pathfinder/solbi-notifications.js?v=7e8ce771a2999362"></script><script src="ai_assistant.js?v=ac74e23646058447"></script>
+<script src="assets/pathfinder/solbi-context.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/solbi-chat-cancel.js?v=8ae467856fd674af"></script><script src="assets/pathfinder/solbi-notifications.js?v=8ae467856fd674af"></script><script src="ai_assistant.js?v=ac74e23646058447"></script>
 <!-- [Phase 6.x] 모바일 솔비 진입 버튼 — 비서 아이콘 옆 자동 주입 -->
 <script>
 (function injectMobileSolbiBtn() {
@@ -18025,13 +18025,13 @@ if(typeof _origRenderAiFinal==='function'){
 })();
 </script>
 
-<script src="assets/pathfinder/orientation.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/roof-plan.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/roof-planner.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/panel-visuals.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/main-layout.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/site-review.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/shadow-runtime.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/scene-lifecycle.js?v=7e8ce771a2999362"></script>
-<script src="assets/pathfinder/solbi-guide.js?v=7e8ce771a2999362"></script></body>
+<script src="assets/pathfinder/orientation.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/roof-plan.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/roof-planner.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/panel-visuals.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/main-layout.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/site-review.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/shadow-runtime.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/scene-lifecycle.js?v=8ae467856fd674af"></script>
+<script src="assets/pathfinder/solbi-guide.js?v=8ae467856fd674af"></script></body>
 </html>
