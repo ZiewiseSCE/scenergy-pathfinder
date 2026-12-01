@@ -36,13 +36,15 @@ let t=setup();assert.equal(t.window.PFScanMode(),'roof','scanTarget "building" i
 assert.deepEqual(t.values(),['12','2','portrait','10','100']);assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);
 assert.deepEqual([t.controls.layoutRoofForm.value,t.controls.layoutRoofPitch.value],['auto',''],'the roof form and pitch start on 자동 / estimated');
 assert.equal(t.controls.layoutRoofFormBox.classList.contains('hidden'),false);
+// 설치 방식 (2026-12-01 evening): 세움 by default, 붙임 a choice, inside the roof box
+assert.match(html,/<select[^>]*id="layoutRoofMount" onchange="window\.onLayoutParamInput\(this\)"[^>]*><option selected value="tables">세움\(남향 테이블 · 기본\)<\/option><option value="flush">붙임\(경사면 그대로\)<\/option><\/select>/);
 assert.deepEqual(t.synced,['10'],'The 3D margin slider follows');
 // 2) Toggle to land and back: tilt 15/12, rows 3/2, 시공비 150/100; the selection is cleared, nothing is recalculated.
 t.toggle('land');assert.equal(t.window.PFScanMode(),'land');assert.deepEqual(t.values(),['15','3','landscape','20','150']);
 assert.equal(t.controls.layoutRoofFormBox.classList.contains('hidden'),true,'the roof form is a roof choice');
 assert.equal(t.toasts.at(-1),'토지 모드: 경사 15° · 3단 · 이격 여유율 20% · 시공비 150만/kW · REC 환산 30원/kWh');assert.equal(t.controls.setbackRowBlock.style.display,'');
 assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),true,'The roof reference reset is hidden in land mode');
-t.toggle('building');assert.deepEqual(t.values(),['12','2','portrait','10','100']);assert.equal(t.toasts.at(-1),'지붕 모드: 경사 12° · 2단 · 이격 여유율 10% · 지붕 형태 자동(지도 추정) · 시공비 100만/kW · REC 환산 40원/kWh');
+t.toggle('building');assert.deepEqual(t.values(),['12','2','portrait','10','100']);assert.equal(t.toasts.at(-1),'지붕 모드: 경사 12° · 2단 · 이격 여유율 10% · 지붕 형태 자동(지도 추정) · 설치 방식 세움(남향 테이블 · 기본) · 시공비 100만/kW · REC 환산 40원/kWh');
 assert.equal(t.controls.layoutRoofForm.value,'auto');
 assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);assert.equal(t.controls.setbackRowBlock.style.display,'none');
 assert.deepEqual(t.counts(),{recalculations:0,cleared:2});

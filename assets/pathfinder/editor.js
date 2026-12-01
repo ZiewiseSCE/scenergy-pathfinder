@@ -47,8 +47,9 @@
   const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕 10%, 토지 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식).';
   // 지붕 형태 / 지붕 경사 (2026-11-30): a roof's form ('auto': the server's reading of each roof, POST /api/roof/form) and a
   // typed pitch (empty: the reading's estimate); land has neither (the field is hidden)
-  function roofChoice(){if(layoutMode()==='land')return {};const form=$('pfRoofForm')?.value,pitch=String($('pfRoofPitch')?.value??'').trim();
-    return {...(PFLayout.ROOF_FORMS.includes(form)?{roofForm:form}:{}),...(pitch!==''?{roofPitchDeg:pitch}:{})};}
+  // 설치 방식 (2026-12-01 evening): #pfRoofMount, 세움 'tables' (the default) or 붙임 'flush'
+  function roofChoice(){if(layoutMode()==='land')return {};const form=$('pfRoofForm')?.value,pitch=String($('pfRoofPitch')?.value??'').trim(),mount=$('pfRoofMount')?.value;
+    return {...(PFLayout.ROOF_FORMS.includes(form)?{roofForm:form}:{}),...(pitch!==''?{roofPitchDeg:pitch}:{}),...(PFLayout.ROOF_MOUNTS.includes(mount)?{roofMount:mount}:{})};}
   function sideField(){const box=$('pfRoofFormBox');if(box)box.hidden=layoutMode()==='land';}
   // each roof's reading, once per outline (the server caches it as well); [] when it cannot be had: every roof is flat
   const formsCache=new Map();
@@ -69,14 +70,15 @@
   $('pfRows').value=q.get('stackRows')??(q.get('mode')==='land'?'3':'2');
   if(oldTemplate){
     // Previous template: add the margin input here and hide its distance inputs, which no longer feed the layout.
-    const box=document.createElement('div');box.innerHTML='<label class="lb" for="pfMarginPct">이격 여유율(%)</label><input class="ip" id="pfMarginPct" type="number" min="0" max="50" step="1" value="20"><div id="pfRoofFormBox" style="margin-top:4px;"><label class="lb" for="pfRoofForm">지붕 형태 (지붕)</label><select id="pfRoofForm" class="ip"><option value="auto" selected>자동(지도 추정)</option><option value="flat">평지붕</option><option value="gable-ew">ㅅ자 · 용마루 동서</option><option value="gable-ns">ㅅ자 · 용마루 남북</option></select><label class="lb" for="pfRoofPitch">지붕 경사(°) · 비우면 추정</label><input class="ip" id="pfRoofPitch" type="number" min="0" max="45" step="1" placeholder="추정"></div><div id="pfMarginHelp" style="font-size:11px;line-height:1.5;margin-top:4px;color:var(--dm)"></div>';settings.appendChild(box);
+    const box=document.createElement('div');box.innerHTML='<label class="lb" for="pfMarginPct">이격 여유율(%)</label><input class="ip" id="pfMarginPct" type="number" min="0" max="50" step="1" value="20"><div id="pfRoofFormBox" style="margin-top:4px;"><label class="lb" for="pfRoofForm">지붕 형태 (지붕)</label><select id="pfRoofForm" class="ip"><option value="auto" selected>자동(지도 추정)</option><option value="flat">평지붕</option><option value="gable-ew">ㅅ자 · 용마루 동서</option><option value="gable-ns">ㅅ자 · 용마루 남북</option></select><label class="lb" for="pfRoofMount">설치 방식 (지붕)</label><select id="pfRoofMount" class="ip" title="세움: 남향 테이블을 포스트로 세우고, 테이블 사이는 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 거리만큼 띄웁니다(수평 받침이면 평지 기준). 붙임: ㅅ자 지붕의 경사면에 그대로 붙여 그림자 간격 없이 깔고, 테이블(모듈 2줄)마다 점검 통로 60cm를 둡니다. 평지붕은 경사가 없어 항상 세움입니다."><option value="tables" selected>세움(남향 테이블 · 기본)</option><option value="flush">붙임(경사면 그대로)</option></select><label class="lb" for="pfRoofPitch">지붕 경사(°) · 비우면 추정</label><input class="ip" id="pfRoofPitch" type="number" min="0" max="45" step="1" placeholder="추정"></div><div id="pfMarginHelp" style="font-size:11px;line-height:1.5;margin-top:4px;color:var(--dm)"></div>';settings.appendChild(box);
     box.querySelectorAll('input,select').forEach(e=>e.addEventListener('change',()=>settingsChanged(e)));
     for(const id of ['rG','sB']){const e=$(id);if(e?.parentElement)e.parentElement.hidden=true;}
   }
   // URL values (the studio's), else the mode's default (roof 10 %, land 20 %; roof form 자동, pitch estimated)
   function marginDefaults(mode){
-    const d=PFLayout.marginDefault(mode),raw=q.get('margin'),n=raw===null||raw.trim()===''?NaN:Number(raw),given=n>=0&&n<=PFLayout.MARGIN_MAX,form=q.get('form'),pitch=q.get('pitch');
+    const d=PFLayout.marginDefault(mode),raw=q.get('margin'),n=raw===null||raw.trim()===''?NaN:Number(raw),given=n>=0&&n<=PFLayout.MARGIN_MAX,form=q.get('form'),pitch=q.get('pitch'),mount=q.get('mount');
     $('pfMarginPct').value=given?n:d.pct;if($('pfRoofForm'))$('pfRoofForm').value=PFLayout.ROOF_FORMS.includes(form)?form:'auto';
+    if($('pfRoofMount'))$('pfRoofMount').value=PFLayout.ROOF_MOUNTS.includes(mount)?mount:'tables';
     if($('pfRoofPitch'))$('pfRoofPitch').value=pitch!==null&&pitch.trim()!==''&&Number(pitch)>=0&&Number(pitch)<=PFLayout.ROOF_PITCH_MAX?pitch:'';sideField();
   }
   marginDefaults(q.get('mode')==='land'?'land':'roof');
@@ -104,7 +106,8 @@
     const p=s.params||{};for(const [id,key] of Object.entries({mW:'widthM',mH:'heightM',mP:'powerW',tD:'tiltDeg',pfRows:'stackRows',ori:'orientation',layMode:'alignment'})){const e=$(id);if(e&&p[key]!==undefined&&p[key]!==null)e.value=p[key];}
     // Show the saved percentage; a document without one keeps its own gaps (see inputSpec).
     if(p.marginPct!==undefined&&p.marginPct!==null){legacyGaps=null;$('pfMarginPct').value=p.marginPct;
-      if($('pfRoofForm'))$('pfRoofForm').value=PFLayout.ROOF_FORMS.includes(p.roofForm)?p.roofForm:'auto';if($('pfRoofPitch'))$('pfRoofPitch').value=p.roofPitchDeg??'';}
+      if($('pfRoofForm'))$('pfRoofForm').value=PFLayout.ROOF_FORMS.includes(p.roofForm)?p.roofForm:'auto';if($('pfRoofPitch'))$('pfRoofPitch').value=p.roofPitchDeg??'';
+      if($('pfRoofMount'))$('pfRoofMount').value=PFLayout.ROOF_MOUNTS.includes(p.roofMount)?p.roofMount:'tables';}
     else legacyGaps=['rowGapM','sideGapM','setbackM'].every(k=>p[k]!==undefined&&p[k]!==null&&p[k]!==''&&Number.isFinite(Number(p[k])))?{rowGapM:p.rowGapM,sideGapM:p.sideGapM,setbackM:p.setbackM}:null;
     if(roofObstacleCheck&&roofPlan)$('tD').value=roofPlan.settings.verifiedSlopeDeg;
     areaPolys.forEach(o=>o.setMap(null));areaPolys=[];if(km){areas.forEach(ap=>{const polygon=new kakao.maps.Polygon({path:ap.map(p=>new kakao.maps.LatLng(p.lat,p.lng)),strokeWeight:2,strokeColor:'#2dd4bf',fillColor:'#06d6a0',fillOpacity:.08});polygon.setMap(km);areaPolys.push(polygon);});fPoly=areaPolys[0]||null;const g=geo();rA=g?turf.area(turf.feature(g)):0;renMods();showMeas(true);uSt();ec(4,areas.length>0);ec(5,true);sn(2,areas.length>0);}
