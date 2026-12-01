@@ -57,7 +57,7 @@ const targets=guide.flatMap(f=>f.steps.map(s=>s.target));
 assert.equal(targets.includes('#rowSpacing'),false);assert.ok(targets.includes('#layoutMarginPct'));
 const hardware=guide.find(f=>f.id==='hardware'),editor=guide.find(f=>f.id==='editor');
 for(const step of hardware.steps)assert.ok(tagOf(step.target.slice(1)),step.target+' exists in the studio');
-assert.match(hardware.steps.find(s=>s.target==='#layoutMarginPct').text,/이격 여유율\(%\).*기본값은 지붕·토지 모두 20%.*지붕 형태\(평지붕·ㅅ자\)/);assert.match(hardware.steps[0].text,/크기·출력/);
+assert.match(hardware.steps.find(s=>s.target==='#layoutMarginPct').text,/이격 여유율\(%\).*기본값은 지붕 10%, 토지 20%.*지붕 형태\(평지붕·ㅅ자\)/);assert.match(hardware.steps[0].text,/크기·출력/);
 assert.match(editor.steps[0].text,/상세 그리기 \(수동 배치\)/);assert.match(editor.steps.map(s=>s.text).join(' '),/설치 제외\(제척\) 영역/);
 assert.ok(editor.aliases.includes('수동 배치')&&editor.aliases.includes('상세 그리기'));
 assert.equal(JSON.stringify(guide).includes('앞뒤·좌우 간격'),false,'No guide text explains the removed gap inputs');

@@ -34,7 +34,9 @@
   // all round. The roof's north side is now the roof form's business (a ㅅ roof with its ridge east-west keeps NORTH_EXTRA_PCT of
   // its north face free, calculate()); a spec that still says marginSide 'north' (saved 2026-11-30 13:10 ~ the next release)
   // keeps its north strip.
-  const MARGIN_DEFAULTS={roof:{pct:20,side:'all'},land:{pct:20,side:'all'}}, MARGIN_MAX=50, SUN_ALTITUDE_DEG=30, CLAMP_GAP_M=.02;
+  // Roof 10 % since 2026-12-01 (owner: "이격 여유율 기본값 10%로 바꿔줘...이래야 실전과 비슷하다는거지?" — 아산 신남리 731-8 at 10 %:
+  // 1,782 modules, built 1,860); land keeps 20 % (room for O&M aisles).
+  const MARGIN_DEFAULTS={roof:{pct:10,side:'all'},land:{pct:20,side:'all'}}, MARGIN_MAX=50, SUN_ALTITUDE_DEG=30, CLAMP_GAP_M=.02;
   // Roof forms (owner, 2026-11-30, with a sketch: a ㅅ roof, ridge east-west, each face 10°; the south face's modules follow the
   // roof on short posts, the north face's are raised to face south with the tallest post at its north edge — "북쪽에 포스트높이가
   // 나와줘야하고....(태풍때문에 안전하게 설계해야함)"; a ridge north-south: "지붕 전체를 다 깔아버리면 되는거야"). roofForm: 'auto'

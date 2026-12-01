@@ -44,7 +44,7 @@
     const over=roofPrepared()?.panelOverrides,base={widthM:$('mW').value,heightM:$('mH').value,powerW:$('mP').value,tiltDeg:$('tD').value,stackRows:$('pfRows').value,orientation:$('ori').value,alignment:$('layMode').value,...over};
     return legacyGaps?{...PFLayout.spec({...base,...legacyGaps}),...over}:PFLayout.withMargin({...base,marginPct:$('pfMarginPct').value,...roofChoice()},layoutMode());
   }
-  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕·토지 모두 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식).';
+  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕 10%, 토지 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식).';
   // 지붕 형태 / 지붕 경사 (2026-11-30): a roof's form ('auto': the server's reading of each roof, POST /api/roof/form) and a
   // typed pitch (empty: the reading's estimate); land has neither (the field is hidden)
   function roofChoice(){if(layoutMode()==='land')return {};const form=$('pfRoofForm')?.value,pitch=String($('pfRoofPitch')?.value??'').trim();
@@ -73,7 +73,7 @@
     box.querySelectorAll('input,select').forEach(e=>e.addEventListener('change',()=>settingsChanged(e)));
     for(const id of ['rG','sB']){const e=$(id);if(e?.parentElement)e.parentElement.hidden=true;}
   }
-  // URL values (the studio's), else the mode's default (20 %, roof form 자동, pitch estimated)
+  // URL values (the studio's), else the mode's default (roof 10 %, land 20 %; roof form 자동, pitch estimated)
   function marginDefaults(mode){
     const d=PFLayout.marginDefault(mode),raw=q.get('margin'),n=raw===null||raw.trim()===''?NaN:Number(raw),given=n>=0&&n<=PFLayout.MARGIN_MAX,form=q.get('form'),pitch=q.get('pitch');
     $('pfMarginPct').value=given?n:d.pct;if($('pfRoofForm'))$('pfRoofForm').value=PFLayout.ROOF_FORMS.includes(form)?form:'auto';
