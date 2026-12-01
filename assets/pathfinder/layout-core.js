@@ -132,8 +132,10 @@
   }
   // Share of the boundary's area the modules cover: what an area estimate multiplies by before the shape loss
   // (the edge margin, the clamp gap and the row spacing). pf_sales_params.lattice_share is the server twin.
-  function latticeShare(p){p=spec(p);const landscape=p.orientation==='landscape',w=landscape?p.heightM:p.widthM,H=Math.floor(p.stackRows)*(landscape?p.widthM:p.heightM)*Math.cos(p.tiltDeg*Math.PI/180);
-    return (1-(p.edgePct||0)/100)*w/(w+p.sideGapM)*H/(H+p.rowGapM);}
+  // A roof spec that names its mount (2026-12-01 evening) keeps its tables' gap: the level-ground 23° gap of 세움, the aisle of 붙임.
+  function latticeShare(p){p=spec(p);const landscape=p.orientation==='landscape',w=landscape?p.heightM:p.widthM,depth=Math.floor(p.stackRows)*(landscape?p.widthM:p.heightM),H=depth*Math.cos(p.tiltDeg*Math.PI/180);
+    const gap=p.alignment==='roof'&&p.roofMount?Math.max(p.rowGapM,p.roofMount==='flush'?FLUSH_AISLE_M:shadeGap(depth,p.tiltDeg)):p.rowGapM;
+    return (1-(p.edgePct||0)/100)*w/(w+p.sideGapM)*H/(H+gap);}
   // A layout's spacing in words (pf_sales_params.gap_text is the twin): '경계에서 안쪽으로 면적의 10% 비움(약 1.2m) · 모듈
   // 사이 2cm' (a layout saved with a shade pitch adds '앞뒤 줄 간격 68cm(겨울 그림자)'); short: '경계 안쪽 약 1.2m 비움'. `inset` is
   // calculate()'s edgeInsetM (a number, or one per roof). A layout saved under an earlier rule keeps its own words:
