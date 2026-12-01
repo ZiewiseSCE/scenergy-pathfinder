@@ -44,7 +44,7 @@
     const over=roofPrepared()?.panelOverrides,base={widthM:$('mW').value,heightM:$('mH').value,powerW:$('mP').value,tiltDeg:$('tD').value,stackRows:$('pfRows').value,orientation:$('ori').value,alignment:$('layMode').value,...over};
     return legacyGaps?{...PFLayout.spec({...base,...legacyGaps}),...over}:PFLayout.withMargin({...base,marginPct:$('pfMarginPct').value,...roofChoice()},layoutMode());
   }
-  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕·토지 모두 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면은 북쪽 끝 면적의 20%를 더 비웁니다.';
+  const MARGIN_HELP='경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕·토지 모두 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면은 면적의 20%를 테이블 사이에 더 비웁니다(시공 도면처럼 테이블을 띄움).';
   // 지붕 형태 / 지붕 경사 (2026-11-30): a roof's form ('auto': the server's reading of each roof, POST /api/roof/form) and a
   // typed pitch (empty: the reading's estimate); land has neither (the field is hidden)
   function roofChoice(){if(layoutMode()==='land')return {};const form=$('pfRoofForm')?.value,pitch=String($('pfRoofPitch')?.value??'').trim();
@@ -353,10 +353,11 @@
       b.disabled=initialized&&!on;b.title=initialized&&!on?'설치 유형(지붕·토지)은 메인 화면에서 바꿉니다.':'';}
     sideField();text('hI',land?'🌿':'🏠');text('hT',land?'토지 패널 배치':'지붕 패널 배치');text('s1L',land?'토지 선택':'지붕 선택');text('s2L',land?'토지 영역 그리기':'영역 그리기');
   }
-  // Mode defaults (roof: tilt 10 / 2 rows / roof line, land: tilt 15 / 3 rows / south, both landscape) unless the URL gives a value.
+  // Mode defaults (roof: tilt 12 / 2 portrait modules / roof line — the construction drawings, 2026-12-01; land: tilt 15 / 3 rows
+  // landscape / south) unless the URL gives a value.
   function modeDefaults(mode){
     const land=mode==='land',set=(id,value)=>{const e=$(id);if(e)e.value=value;};
-    set('tD',q.get('tilt')??q.get('tD')??(land?'15':'10'));set('pfRows',q.get('stackRows')??(land?'3':'2'));set('ori',q.get('orient')??'landscape');set('layMode',land?'south':'roof');
+    set('tD',q.get('tilt')??q.get('tD')??(land?'15':'12'));set('pfRows',q.get('stackRows')??(land?'3':'2'));set('ori',q.get('orient')??(land?'landscape':'portrait'));set('layMode',land?'south':'roof');
     marginDefaults(land?'land':'roof');
   }
   window.setMode=function(mode){

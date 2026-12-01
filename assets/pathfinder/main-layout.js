@@ -4,10 +4,11 @@
   function cad(){return window.currentAnalysisData||{};}
   function val(id,fallback){const e=document.getElementById(id);return e?e.value:fallback;}
   // Sales defaults per mode, used only where the studio has no input (catalog module #1, 640 W).
-  const MODE={roof:{tiltDeg:10,stackRows:2,alignment:'roof'},land:{tiltDeg:15,stackRows:3,alignment:'south'}};
+  // roof: 12°, two portrait modules a table (the owner's construction drawings, 2026-12-01)
+  const MODE={roof:{tiltDeg:12,stackRows:2,orientation:'portrait',alignment:'roof'},land:{tiltDeg:15,stackRows:3,orientation:'landscape',alignment:'south'}};
   // The studio keeps scanTarget 'building' for roofs and never assigns window.scanTarget.
   function mode(){const target=typeof window.PFScanMode==='function'?window.PFScanMode():typeof scanTarget!=='undefined'?scanTarget:window.scanTarget;return target==='land'?'land':'roof';}
-  function base(m){const d=MODE[m];return {widthM:val('modWidth',1.134),heightM:val('modHeight',2.465),powerW:val('modPower',640),tiltDeg:val('installAngle',d.tiltDeg),stackRows:val('arrayStackRows',d.stackRows),orientation:val('moduleOrient','landscape'),alignment:cad().layoutDocument?.panelSpec?.alignment||d.alignment};}
+  function base(m){const d=MODE[m];return {widthM:val('modWidth',1.134),heightM:val('modHeight',2.465),powerW:val('modPower',640),tiltDeg:val('installAngle',d.tiltDeg),stackRows:val('arrayStackRows',d.stackRows),orientation:val('moduleOrient',d.orientation),alignment:cad().layoutDocument?.panelSpec?.alignment||d.alignment};}
   // The one spacing parameter (이격 여유율): gaps are derived from it, never read from separate inputs.
   // 지붕 형태 / 지붕 경사 (2026-11-30): the studio's #layoutRoofForm ('auto': each roof's reading, POST /api/roof/form) and
   // #layoutRoofPitch (empty: the reading's estimate); land has neither. A page without the fields: 자동, estimated.

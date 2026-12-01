@@ -22,27 +22,27 @@ function setup(markup={}){
   const edit=(id,value)=>{controls[id].value=String(value);window.onLayoutParamInput(controls[id]);};
   return {ctx,window,controls,radios,toasts,values,toggle,edit,synced,counts:()=>({recalculations,cleared})};
 }
-// Markup: the page ships the roof row (tilt 10, 2 rows, landscape, 20% all round) and module #1's size.
-for(const [id,value] of [['installAngle','10'],['arrayStackRows','2'],['layoutMarginPct','20'],['modWidth','1.134'],['modHeight','2.465'],['modPower','640'],['costPerKw','100'],['rec','40']]){
+// Markup: the page ships the roof row (tilt 12, 2 rows, portrait — the construction drawings, 2026-12-01; 20% all round) and module #1's size.
+for(const [id,value] of [['installAngle','12'],['arrayStackRows','2'],['layoutMarginPct','20'],['modWidth','1.134'],['modHeight','2.465'],['modPower','640'],['costPerKw','100'],['rec','40']]){
   const tag=html.match(new RegExp('<input\\b[^>]*\\bid="'+id+'"[^>]*>'));assert.ok(tag,id);assert.ok(tag[0].includes('value="'+value+'"'),id+' default '+value+': '+tag[0].match(/value="[^"]*"/));
 }
-assert.match(html,/<select[^>]*id="moduleOrient"[^>]*><option value="landscape" selected>/);
+assert.match(html,/<select[^>]*id="moduleOrient"[^>]*><option value="landscape">[^<]*<\/option><option value="portrait" selected>/);
 // 지붕 형태 / 지붕 경사 (owner, 2026-11-30 evening) replace 이격 방향: 자동 first and selected, the pitch empty (estimated)
 assert.match(html,/<div class="col-span-2" id="layoutRoofFormBox">.*<select[^>]*id="layoutRoofForm" onchange="window.onLayoutParamInput\(this\)"[^>]*><option selected value="auto">자동\(지도 추정\)<\/option><option value="flat">평지붕<\/option><option value="gable-ew">ㅅ자 · 용마루 동서<\/option><option value="gable-ns">ㅅ자 · 용마루 남북<\/option><\/select>/);
 assert.match(html,/<input[^>]*id="layoutRoofPitch" max="45" min="0" onchange="window.onLayoutParamInput\(this\)" placeholder="추정"[^>]*value=""\/>/);assert.ok(!html.includes('layoutMarginSide'),'no 이격 방향');
 
 // 1) Page load: roof mode with the roof row, whatever the fields held.
 let t=setup();assert.equal(t.window.PFScanMode(),'roof','scanTarget "building" is a roof');
-assert.deepEqual(t.values(),['10','2','landscape','20','100']);assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);
+assert.deepEqual(t.values(),['12','2','portrait','20','100']);assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);
 assert.deepEqual([t.controls.layoutRoofForm.value,t.controls.layoutRoofPitch.value],['auto',''],'the roof form and pitch start on 자동 / estimated');
 assert.equal(t.controls.layoutRoofFormBox.classList.contains('hidden'),false);
 assert.deepEqual(t.synced,['20'],'The 3D margin slider follows');
-// 2) Toggle to land and back: tilt 15/10, rows 3/2, 시공비 150/100; the selection is cleared, nothing is recalculated.
+// 2) Toggle to land and back: tilt 15/12, rows 3/2, 시공비 150/100; the selection is cleared, nothing is recalculated.
 t.toggle('land');assert.equal(t.window.PFScanMode(),'land');assert.deepEqual(t.values(),['15','3','landscape','20','150']);
 assert.equal(t.controls.layoutRoofFormBox.classList.contains('hidden'),true,'the roof form is a roof choice');
 assert.equal(t.toasts.at(-1),'토지 모드: 경사 15° · 3단 · 이격 여유율 20% · 시공비 150만/kW · REC 환산 30원/kWh');assert.equal(t.controls.setbackRowBlock.style.display,'');
 assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),true,'The roof reference reset is hidden in land mode');
-t.toggle('building');assert.deepEqual(t.values(),['10','2','landscape','20','100']);assert.equal(t.toasts.at(-1),'지붕 모드: 경사 10° · 2단 · 이격 여유율 20% · 지붕 형태 자동(지도 추정) · 시공비 100만/kW · REC 환산 40원/kWh');
+t.toggle('building');assert.deepEqual(t.values(),['12','2','portrait','20','100']);assert.equal(t.toasts.at(-1),'지붕 모드: 경사 12° · 2단 · 이격 여유율 20% · 지붕 형태 자동(지도 추정) · 시공비 100만/kW · REC 환산 40원/kWh');
 assert.equal(t.controls.layoutRoofForm.value,'auto');
 assert.equal(t.controls.pfRoofDefaultsBtn.classList.contains('hidden'),false);assert.equal(t.controls.setbackRowBlock.style.display,'none');
 assert.deepEqual(t.counts(),{recalculations:0,cleared:2});
@@ -55,7 +55,7 @@ t.edit('layoutMarginPct','');assert.equal(t.controls.layoutMarginPct.value,'20')
 // 3) User edits are kept explicitly: even a value that looks like a default (the old heuristic overwrote 2/3 and 5…25).
 t=setup();t.edit('arrayStackRows',3);t.edit('installAngle',20);t.edit('layoutMarginPct',15);assert.equal(t.counts().recalculations,3);
 t.toggle('land');assert.deepEqual(t.values(),['20','3','landscape','15','150']);assert.match(t.toasts.at(-1),/^토지 모드: 경사 20° · 3단 · 이격 여유율 15% · 시공비 150만\/kW · REC 환산 30원\/kWh \(직접 수정한 값은 유지\)$/);
-t.toggle('building');assert.deepEqual(t.values(),['20','3','landscape','15','100'],'The user-chosen 3 rows / 20° / 15% survive the round trip');
+t.toggle('building');assert.deepEqual(t.values(),['20','3','portrait','15','100'],'The user-chosen 3 rows / 20° / 15% survive the round trip (the orientation follows the mode)');
 // … while an untouched value follows the table even when it does not look like a default.
 t.controls.moduleOrient.value='portrait';t.toggle('land');assert.equal(t.controls.moduleOrient.value,'landscape');
 // 4) 시공비 uses its own edit flag (finance inputs / saved preferences).
@@ -77,6 +77,6 @@ t.controls.rec.value='88';t.controls.rec.dataset.pfManual='1';t.toggle('land');a
   t=setup();Object.assign(t.ctx,{normalizeRoofChecksPayload:x=>x,currentAnalysisData:{},URLSearchParams,location:{search:''}});
   vm.runInContext(extract('window.PFLoadStoredAnalysis=function','\n};\n')+'\n};',t.ctx);
   t.window.PFLoadStoredAnalysis({mode:'land'},{address:'저장 현장',mode:'land'});assert.deepEqual(t.values(),['15','3','landscape','20','150']);
-  t.window.PFLoadStoredAnalysis({},{address:'저장 지붕',mode:'roof'});assert.deepEqual(t.values(),['10','2','landscape','20','100']);
+  t.window.PFLoadStoredAnalysis({},{address:'저장 지붕',mode:'roof'});assert.deepEqual(t.values(),['12','2','portrait','20','100']);
   console.log('PASS mode defaults: roof row at load, land/roof toggle, explicit user edits kept (also default-looking ones), 시공비 flag, hidden roof reset in land, stored parcel and stored analysis.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

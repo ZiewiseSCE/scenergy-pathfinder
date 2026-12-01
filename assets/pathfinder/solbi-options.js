@@ -4,7 +4,9 @@
 
      PFSolbiOptions.render(action, {send, disabled})  ->  the card's element
        action   {id, expiresAt, addresses, count, groups:[{key,label,value,options:[{value,label,detail,featured}],
-                 showWhen:{key,value}?}],   (a group with showWhen is rendered hidden unless the named group has that value)
+                 showWhen:{key,value}?, multiple?, image?}],   (a group with showWhen is rendered hidden unless the named group
+                 has that value; `multiple`: chips that toggle, the value a list — 뺄 지붕, none chosen = every roof; `image`:
+                 a data:image/jpeg URL drawn above the chips — the address's roofs numbered on the aerial image)
                  email:{label,value,required,mailReady,multiple}, submitLabel, cancelLabel}
        send     (message, extraContext) => Promise<boolean> | boolean : hands a chat message to the page's own send path.
                 Submit sends '이 조건으로 분석해줘' with {analysisOptions:{id,mode,moduleId,inverterId,marginPct,roofForm,roofPitchDeg and
@@ -54,7 +56,7 @@
     '.pf-solbi-options-group{margin:10px 0 0;padding:0;border:0;min-width:0}',
     '.pf-solbi-options-label{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;margin:0 0 5px;font-weight:700;color:#24353a}',
     '.pf-solbi-options-picked{font-weight:500;color:#4a5a5f;font-size:.92em}',
-    '.pf-solbi-options-chips{display:flex;flex-wrap:wrap;gap:6px}',
+    '.pf-solbi-options-image{display:block;width:100%;max-width:520px;height:auto;border-radius:10px;margin:4px 0 8px;border:1px solid rgba(29,53,87,.18)}.pf-solbi-options-chips{display:flex;flex-wrap:wrap;gap:6px}',
     '.pf-solbi-options-chip,.pf-solbi-options-more{appearance:none;-webkit-appearance:none;margin:0;font:inherit;cursor:pointer;min-height:36px;max-width:100%;',
     'padding:6px 12px;border-radius:9999px;border:1px solid rgba(14,107,112,.32);background:rgba(255,255,255,.78);color:#17383b;text-align:left;',
     'box-shadow:inset 0 1px 0 rgba(255,255,255,.9);line-height:1.3;transition:background .15s,border-color .15s,color .15s}',
@@ -204,7 +206,9 @@
 
     groups.forEach(function (group) {
       var options = group.options.filter(function (o) { return o && o.value !== undefined && o.value !== null; });
-      values[group.key] = group.value;
+      var multiple = group.multiple === true;
+      values[group.key] = multiple ? (Array.isArray(group.value) ? group.value.slice() : []) : group.value;
+      var isOn = function (value) { return multiple ? values[group.key].some(function (v) { return same(v, value); }) : same(value, values[group.key]); };
       // a value the request chose (not the mode's default) counts as chosen: a mode change keeps it
       if (group.defaults && typeof group.defaults === 'object' && Object.prototype.hasOwnProperty.call(group.defaults, String(startMode))
           && !same(group.defaults[String(startMode)], group.value)) edited[group.key] = true;
@@ -304,6 +308,12 @@
         box.appendChild(field);
         return;
       }
+      if (typeof group.image === 'string' && group.image.indexOf('data:image/jpeg;base64,') === 0) {
+        var picture = make(doc, 'img', 'pf-solbi-options-image');
+        picture.setAttribute('alt', (group.label || '') + ' 번호 지도');
+        picture.src = group.image;
+        field.appendChild(picture);
+      }
       var chips = make(doc, 'div', 'pf-solbi-options-chips');
       var hasRest = options.some(function (o) { return o.featured; }) && options.some(function (o) { return !o.featured; });
       var expanded = false;
@@ -317,7 +327,11 @@
         if (option.detail) chip.appendChild(make(doc, 'span', 'pf-solbi-options-detail', option.detail));
         chip.addEventListener('click', function () {
           if (state !== 'open') return;
-          values[group.key] = option.value;
+          if (multiple) {
+            var list = values[group.key].filter(function (v) { return !same(v, option.value); });
+            if (list.length === values[group.key].length) list.push(option.value);
+            values[group.key] = list.sort(function (a, b) { return a - b; });
+          } else values[group.key] = option.value;
           edited[group.key] = true;
           if (custom) custom.value = '';
           if (group.key === 'mode') follow(option.value);
@@ -380,7 +394,7 @@
         var current = values[group.key];
         var shown = null;
         buttons.forEach(function (entry) {
-          var on = same(entry.option.value, current);
+          var on = isOn(entry.option.value);
           entry.chip.setAttribute('aria-pressed', on ? 'true' : 'false');
           // the rest stays behind "전체 보기", except the one that is chosen
           entry.chip.hidden = !!(hasRest && !expanded && !entry.option.featured && !on);
@@ -389,6 +403,10 @@
         if (more) {
           more.textContent = expanded ? '주요 항목만 보기' : '전체 보기';
           more.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        }
+        if (multiple) {
+          picked.textContent = current.length ? current.join('·') + '번 빼고 분석' : '모두 분석';
+          return;
         }
         picked.textContent = shown ? String(shown.label != null ? shown.label : shown.value)
           : (numeric && typeof current === 'number' && isFinite(current) && current >= low && current <= group.max ? current + unit

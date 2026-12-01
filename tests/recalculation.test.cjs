@@ -11,7 +11,7 @@ vm.createContext(page);vm.runInContext(fs.readFileSync('assets/pathfinder/main-l
 const start=html.indexOf('const PF_MODE_DEFAULTS = {'),end=html.indexOf('// Feature 2: Mode toggle (F-5)',start);
 assert.ok(start>0&&end>start,'mode defaults block present');vm.runInContext(html.slice(start,end),page);
 const spec=()=>window.PFMainLayout.spec(),values=()=>Object.fromEntries(Object.entries(controls).map(([id,c])=>[id,c.value]));
-assert.deepEqual(values(),{modWidth:'1.134',modHeight:'2.465',modPower:'640',installAngle:'10',arrayStackRows:'2',moduleOrient:'landscape',layoutMarginPct:'20'},'The page starts with the roof defaults');
+assert.deepEqual(values(),{modWidth:'1.134',modHeight:'2.465',modPower:'640',installAngle:'12',arrayStackRows:'2',moduleOrient:'portrait',layoutMarginPct:'20'},'The page starts with the roof defaults');
 assert.deepEqual([spec().rowGapM,spec().sideGapM,spec().setbackM,spec().marginPct,spec().edgePct],[.02,.02,0,20,20]);
 
 // The inputs call the real handler from their markup.
