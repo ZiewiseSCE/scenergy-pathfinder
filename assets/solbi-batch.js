@@ -13,7 +13,7 @@
  const MARGIN_MIN=0,MARGIN_MAX=50;
  // Defaults by mode (owner, 2026-11-30, corrected the same day): 20 % all round for roof and land; the server's groups say the
  // same. A roof's form (지붕 형태) is read per roof unless chosen; its pitch is an estimate unless typed.
- const MARGIN_DEFAULTS={roof:{pct:20},land:{pct:20}};
+ const MARGIN_DEFAULTS={roof:{pct:10},land:{pct:20}};
  const ROOF_FORMS=[{value:'auto',label:'자동(지도 추정)'},{value:'flat',label:'평지붕'},{value:'gable-ew',label:'ㅅ자 · 용마루 동서'},{value:'gable-ns',label:'ㅅ자 · 용마루 남북'}];
  const ROOF_SCOPES=[{value:'all',label:'모두 합산(누적)'},{value:'main',label:'대표 1동만'}];
  const chosen={mode:'roof',marginPct:20,roofScope:'all',roofForm:'auto',roofPitchDeg:null};

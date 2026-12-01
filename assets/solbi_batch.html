@@ -25,11 +25,11 @@
       <label>인버터<select id="batchInverter"></select></label>
       <div class="batch-field"><label class="batch-label" id="batchMarginLabel" for="batchMarginCustom">이격 여유율(%) · 0~50 사이 숫자로 입력</label>
         <div class="batch-chips"><label class="batch-custom"><input id="batchMarginCustom" type="number" min="0" max="50" step="1" inputmode="decimal" placeholder="0~50" value="20" aria-labelledby="batchMarginLabel">%</label></div>
-        <p class="batch-note" id="batchMarginHelp">경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕·토지 모두 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면은 면적의 20%를 테이블 사이에 더 비웁니다(시공 도면처럼 테이블을 띄움).</p></div>
+        <p class="batch-note" id="batchMarginHelp">경계(지적도·지붕 외곽) 면적 중 가장자리에 비워 두는 비율입니다. 기본값은 지붕 10%, 토지 20%로, 둘레 전체에서 안쪽으로 비우고 그 안에 모듈을 가운데 맞춰 붙여 배치합니다. 토지는 이 여유가 시공·유지보수(O&M) 통로가 됩니다. ㅅ자 지붕의 용마루가 동서로 놓이면 북쪽면 테이블은 앞 테이블 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식).</p></div>
       <div class="batch-field" id="batchRoofFormField"><span class="batch-label" id="batchRoofFormLabel">지붕 형태 (지붕)</span>
         <div class="batch-chips" id="batchRoofForm" role="group" aria-labelledby="batchRoofFormLabel"></div>
         <div class="batch-chips"><label class="batch-custom">지붕 경사 <input id="batchRoofPitch" type="number" min="0" max="45" step="1" inputmode="decimal" placeholder="추정" aria-label="지붕 경사(도) · 비우면 지붕마다 추정">°</label></div>
-        <p class="batch-note" id="batchRoofFormHelp">자동: 항공영상(용마루선·두 면의 밝기 차)과 건축물 구조로 지붕마다 추정합니다. 용마루가 동서면 남쪽면은 한 면으로(지붕이 설치각보다 완만하면 설치각으로 세움), 북쪽면은 테이블마다 남향으로 세워 포스트로 받치고 면적의 20%를 테이블 사이에 더 비웁니다. 용마루가 남북이면 양쪽 면 모두 남향 테이블을 수평으로 놓습니다(처마 쪽 포스트가 높아짐).</p></div>
+        <p class="batch-note" id="batchRoofFormHelp">자동: 항공영상(용마루선·두 면의 밝기 차)과 건축물 구조로 지붕마다 추정합니다. 용마루가 동서면 남쪽면은 한 면으로(지붕이 설치각보다 완만하면 설치각으로 세움), 북쪽면은 테이블마다 남향으로 세워 포스트로 받치고 앞 테이블(첫 줄은 남쪽면) 꼭대기에서 겨울 해 23° 선이 닿는 곳부터 세웁니다(시공 도면 방식). 용마루가 남북이면 양쪽 면 모두 남향 테이블을 수평으로 놓습니다(처마 쪽 포스트가 높아짐).</p></div>
       <div class="batch-field" id="batchRoofScopeField"><span class="batch-label" id="batchRoofScopeLabel">지붕이 여러 동이면</span>
         <div class="batch-chips" id="batchRoofScope" role="group" aria-labelledby="batchRoofScopeLabel"></div></div>
       <p id="batchCatalogNote" class="batch-note"></p>
