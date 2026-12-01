@@ -1,7 +1,7 @@
 {
   "contractVersion": "layout-v1",
   "engineVersion": "strict-layout-1",
-  "bundleSha256": "0117a6ea18cdbfb6bbdf5c1a7b6334121cf6f7350389ff63b47cb378e33724fc",
+  "bundleSha256": "ec7ce39490354394d584b893c3f98b3c9fb8655f95bbfc689921d93a7b11879e",
   "files": {
     "Pretendard-LICENSE.txt": "d31ddd9f2bed32fd7e302a205cf2380ba0de6529152d239ef99cfb6f261bfc04",
     "PretendardVariable.woff2": "9599f12fd42fc0bce1cd50b47a0c022e108d7aa64dd0d1bb0ed44f3282d900b4",
@@ -12,7 +12,7 @@
     "device-registration.js": "9e884fbef902bb80231aafcef4a660fbb6f14110dca28d7f725cbd1e8090bd3f",
     "editor-detail-zoom.js": "7d4834b362d1630cefade95fd15849b5f53c4c999cbdb636370440bba6d88676",
     "editor-viewport.js": "610f198e3e7a4829fe957fbed228faa57564b0b26f80fc4934aa5872f3fd97bf",
-    "editor.js": "2e93d1758604cde534c0318c116d970196f516581b12cda65e8cc2629e8f14b9",
+    "editor.js": "061137edae43c007a9364f6b82f093395f0e404478ff3e5046d6cb7cc0d19f02",
     "explore-completion.js": "00e19c6af6b97a5d6564ac44cd13f47dd6d0f47877de6b4d1d4f1280617d62b4",
     "explore-discovery.js": "313f3b430c9f1bb6a0636162ef6cef42f1cf88d4bf098bcaee1d795c6d67a989",
     "explore-finance-ui.js": "ac595db7bd788cebd77991a51d0c15c61b3cd9886a1471b792b966360efa8cd3",
@@ -30,7 +30,7 @@
     "feature-guide.json": "86a9a65389a80b6bbb291fe60f2b11004b928c7ee30cf4b5109b47d82b1d2933",
     "http-client.js": "3541ccbefad457047b24c4f417b7a5c2414ac2843d294ce32234d51370f47c42",
     "layout-client.js": "fb74b03f5fc373c2081bb0a98ecb47c3a1c82e308c1f46a528b86df55027ed77",
-    "layout-core.js": "a2024935defd021b004451d37589af38738c02283f2a8a6d39b635b51eb3cae2",
+    "layout-core.js": "f9c635654384db526a7760b4677e01f0fe06ecd18764e6ce4ba5283aac68be0f",
     "layout-worker.js": "4e1809094ad02b313ba73929236b483f3465d70dd1553fa89f80b20da7e713a4",
     "license-session.js": "22dee9c654bed6888ae23d316d590eae3f388cb9d60e91fb73b3638e6460d7fa",
     "main-layout.js": "8318f0e8d3540169c4269a8ce64850cf5ed2b0a5212c57aec107cd33dd979424",
