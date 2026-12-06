@@ -603,7 +603,9 @@
             // length is chosen with the north face (the drawings: the south table stops about 3 m short of the ridge so that the
             // sun line over its top lets two north tables stand): filled to the ridge, or with one module row after another (up to
             // three tables' depth) left free at its ridge end — the try with the most modules on both faces wins, the longer south
-            // face on a tie.
+            // face on a tie. The south face never holds fewer modules than the north face (owner, 2026-12-06, on 음성 용계리 301-6,
+            // south 18 · north 36: "왜 북쪽이 더 많이 설치되지? 남쪽이 많이 설치되고 북쪽은 덜 설치되야맞는거 아닌가?"): a narrow roof
+            // whose most modules would put the north tables ahead keeps its south face full instead.
             const sTilt=Math.max(form.pitchDeg,p.tiltDeg),tp=Math.tan(form.pitchDeg*Math.PI/180),tt=Math.tan(p.tiltDeg*Math.PI/180),raised=sTilt>form.pitchDeg;
             const run=rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180),ns=postSpan(run),ts=Math.tan(SHADE_ANGLE_DEG*Math.PI/180);
             const sRow=slopeM*Math.cos(sTilt*Math.PI/180)+p.rowGapM,rise=Math.tan(sTilt*Math.PI/180)-tp,sLow=raised?POST_BASE_M:FLUSH_POST_M;
@@ -617,7 +619,9 @@
               const n=[];for(const d of want){if(limited)break;n.push(...fill(clipHalf(clipHalf(up,ridgeY+d-.001,1),ridgeY+d+run+.011,-1),pr,p.tiltDeg,azDown,{face:'north'},si));}
               return {south:s,north:n,sAt:at,sp,sTop:top};};
             let best=null;
-            for(let k=0;k<=3*rows&&!limited;k++){const t=tryFaces(k*sRow);if(!best||t.south.length+t.north.length>best.south.length+best.north.length)best=t;if(!t.south.length)break;}
+            const southLeads=t=>t.south.length>=t.north.length,total=t=>t.south.length+t.north.length;
+            for(let k=0;k<=3*rows&&!limited;k++){const t=tryFaces(k*sRow);
+              if(!best||(southLeads(t)&&!southLeads(best))||(southLeads(t)===southLeads(best)&&total(t)>total(best)))best=t;if(!t.south.length)break;}
             const {south,north,sAt,sp,sTop}=best||{south:[],north:[],sAt:{nearM:0,spanM:0},sp:postSpan(0),sTop:0};
             panels.push(...south,...north);
             // North face (owner, 2026-12-01, with the drawings' section: "북쪽으로 단순 20%를 북쪽으로만 비우는게 아니라 … 저렇게"): tables
