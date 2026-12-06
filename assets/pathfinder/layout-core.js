@@ -54,7 +54,7 @@
   // on FLUSH_POST_M rails; POST_CHECK_M: above it the report asks for the structural check (the drawings' posts reach 2~3 m).
   // SHADE_ANGLE_DEG: the winter sun line of the drawings' section (23°) that sets where each north-face table stands (calculate()).
   const ROOF_FORMS=['auto','flat','gable-ew','gable-ns'],ROOF_PITCH_DEFAULT=10,ROOF_PITCH_MAX=45,NORTH_EXTRA_PCT=20,POST_BASE_M=1,FLUSH_POST_M=.3,POST_STEP_M=3,POST_CHECK_M=2.5,SHADE_ANGLE_DEG=23,
-    ROOF_MOUNTS=['tables','flush'],FLUSH_AISLE_M=.6;
+    ROOF_MOUNTS=['tables','flush'],FLUSH_AISLE_M=.6,EDGE_FIT_M=.005;
   // Tables and the winter sun everywhere (owner, 2026-12-01 evening, with a plan of a ridge north-south and a photo of a built
   // roof: "실제 어레이(판당) 이격(23도 음영) 공간이 적용되야하고 … 동서지붕도 그림자 이격(거리)가 필요해....다만, 북향만큼 뒤로 기울어진게
   // 아니라 구조물 다리가 높이가 수평을 이루므로, 이격(거리)는 평지 개념으로"): tables on a level base (a ridge north-south's level
@@ -554,6 +554,12 @@
             :common?anchors.flatMap(ax=>Array.from({length:8},(_,k)=>[ax,minY-stepY+(k+1)/8*stepY]))
             :Array.from({length:8},(_,k)=>[minX-stepX,minY-stepY+(k+1)/8*stepY]);
           for(const at of starts){const cells=pass(at[0],at[1]);if(!cells)break search;consider(cells,at);}
+          // A roof's band that only just fits (a table two modules deep in a face a few cm deeper): the eighth steps above miss
+          // it but at the field's own edge, where a roof turned off east-west (its outline rounded to the millimetre) is a hair
+          // off — 음성 용계리 301-6 (2026-12-06), 25° off, kept one row of its 5.0 m south face instead of two. A band laid
+          // EDGE_FIT_M inside the bottom or the top edge counts when it places more modules.
+          if(!rectangular&&!common)for(const y of [minY+EDGE_FIT_M,maxY-EDGE_FIT_M-blockH]){const at=[minX-stepX,y],cells=pass(at[0],at[1]);
+            if(!cells)break search;if(cells.length>best.length)consider(cells,at);}
           // Balance: move the layout by half the difference of the free strips at its two ends (both ways for one
           // lattice). The move is kept only when it loses no module; a limit reached here leaves the layout as it is.
           for(let turn=0;turn<2&&bestBox;turn++){const dx=rectangular||common?((minX-bestBox[0])+(maxX-bestBox[1]))/2:0,dy=((minY-bestBox[2])+(maxY-bestBox[3]))/2;
@@ -616,12 +622,24 @@
             const tryFaces=cut=>{const s=fill(cut>0?clipHalf(down,ridgeY-cut,-1):down,pr,sTilt,azDown,{face:'south'},si),at=across(s,-1),sp=postSpan(at.spanM);
               const top=s.length?sLow+(raised?(at.spanM-sp.over)*rise:0)-at.nearM*tp:0,want=[];
               for(let d=clear(dMin,s.length?-at.nearM:0,top);d+run<=dMax+1e-6&&want.length<200;d=clear(d+run+p.rowGapM,d+run,back(d)))want.push(d);
-              const n=[];for(const d of want){if(limited)break;n.push(...fill(clipHalf(clipHalf(up,ridgeY+d-.001,1),ridgeY+d+run+.011,-1),pr,p.tiltDeg,azDown,{face:'north'},si));}
-              return {south:s,north:n,sAt:at,sp,sTop:top};};
+              const bands=[];for(const d of want){if(limited)break;bands.push(fill(clipHalf(clipHalf(up,ridgeY+d-.001,1),ridgeY+d+run+.011,-1),pr,p.tiltDeg,azDown,{face:'north'},si));}
+              return {south:s,north:bands.flat(),bands,sAt:at,sp,sTop:top};};
             let best=null;
             const southLeads=t=>t.south.length>=t.north.length,total=t=>t.south.length+t.north.length;
             for(let k=0;k<=3*rows&&!limited;k++){const t=tryFaces(k*sRow);
               if(!best||(southLeads(t)&&!southLeads(best))||(southLeads(t)===southLeads(best)&&total(t)>total(best)))best=t;if(!t.south.length)break;}
+            // No try keeps the south ahead (a south face cut down by exclusion zones): the north keeps its tables from the ridge
+            // as far as the south's count allows, the first that does not fit whole shortened to its middle columns (every row
+            // of a column kept). A south face without modules leaves the north as it is.
+            if(best&&best.south.length&&!southLeads(best)){const room=best.south.length,kept=[];
+              for(const band of best.bands){if(kept.length+band.length<=room){kept.push(...band);continue;}
+                const cols=new Map();for(const f of band){const x=Math.round(Math.min(...f.geometry.coordinates[0].slice(0,4).map(c=>pr.forward(c)[0]))*100);
+                  if(!cols.has(x))cols.set(x,[]);cols.get(x).push(f);}
+                const order=[...cols.keys()].sort((a,b)=>a-b);
+                for(let take=order.length;take>0;take--){const lo=Math.floor((order.length-take)/2),pick=order.slice(lo,lo+take).flatMap(k=>cols.get(k));
+                  if(kept.length+pick.length<=room){kept.push(...pick);break;}}
+                break;}
+              best={...best,north:kept};}
             const {south,north,sAt,sp,sTop}=best||{south:[],north:[],sAt:{nearM:0,spanM:0},sp:postSpan(0),sTop:0};
             panels.push(...south,...north);
             // North face (owner, 2026-12-01, with the drawings' section: "북쪽으로 단순 20%를 북쪽으로만 비우는게 아니라 … 저렇게"): tables
