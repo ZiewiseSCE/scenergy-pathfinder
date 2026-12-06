@@ -169,7 +169,7 @@
   const FACE_NAMES={south:'남쪽면',north:'북쪽면',east:'동쪽면',west:'서쪽면',flat:''};
   function roofText(r){if(!r)return '';const est=r.source==='choice'?'':' (추정)';const count=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'장';
     if(r.form!=='gable')return '평지붕'+est+' · '+count((r.faces||[]).reduce((n,f)=>n+f.panels,0));
-    const faces=(r.faces||[]).map(f=>FACE_NAMES[f.face]+' '+count(f.panels)+(!f.panels?'':f.mount==='flush'&&f.aisleM?'(지붕 따라 붙임)':f.face==='north'?'(남향 거치, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)'
+    const faces=(r.faces||[]).map(f=>FACE_NAMES[f.face]+' '+count(f.panels)+(!f.panels?'':f.mount==='flush'&&f.aisleM?'(지붕 따라 붙임)':f.face==='north'?'(남향 '+(f.stackRows?f.stackRows+'단 ':'')+'거치, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)'
       :f.mount==='slope'?'(지붕 경사 따라 남향 '+f.tiltDeg+'° 테이블, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)'
       :f.mount==='level'?'(남향 수평 테이블, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)':f.mount==='plane'?'(남향 '+f.tiltDeg+'° 한 면, 최대 포스트 '+f.postMaxM.toFixed(2)+'m)':''));
     return 'ㅅ자 · '+(r.ridge==='ew'?'용마루 동서':'용마루 남북')+est+' · 경사 '+r.pitchDeg+'°'+(r.source==='choice'?'':' 추정')+' · '+faces.join(' · ');}
@@ -496,7 +496,7 @@
       if(!parts.length)return empty('empty','경계·설치 제외 영역을 빼면 패널을 놓을 수 있는 영역이 없습니다.');
       // Validate components before assigning usable fragments to their original roof.
       if(sources.length>1){const fs=sources.map(c=>turf.polygon(c)),area=fs.reduce((s,f)=>s+turf.area(f),0),u=clip('union',fs,turf);if(u&&Math.abs(area-turf.area(u))>Math.max(.001,area*1e-8))return empty('invalid','영역끼리 겹칩니다. 경계를 수정하세요.');}
-      const w=p.orientation==='landscape'?p.heightM:p.widthM,slopeM=p.orientation==='landscape'?p.widthM:p.heightM,rows=Math.floor(p.stackRows),stepX=w+p.sideGapM;
+      const w=p.orientation==='landscape'?p.heightM:p.widthM,slopeM=p.orientation==='landscape'?p.widthM:p.heightM,rows=Math.floor(p.stackRows),rowsAll=rows,stepX=w+p.sideGapM;
       const feature=(rect,pr,tilt,azimuth,extra)=>{const co=rect.map(pr.inverse);co.push(co[0]);return {type:'Feature',properties:{panelIndex:0,tiltDeg:tilt,azimuthDeg:azimuth,...extra},geometry:{type:'Polygon',coordinates:[co]}};};
       const azimuthOf=deg=>((deg%360)+360)%360;
       // One area in one frame filled with modules of one tilt (plan depth slope × cos tilt) and direction: the modules (the
@@ -507,9 +507,10 @@
       // collects on one side nor is broken by a few modules.
       // Arrays that must be whole rectangles (arrayPacking 'rectangular') keep one lattice, which is centred as a block.
       // rowGap: the free depth between two tables (a roof's 23° gap, a flush roof's aisle); else the spec's row gap
-      function fill(usable,pr,tilt,azimuth,extra,roofIndex,rowGap){
+      // stack: the module rows of a table here (a north face's shorter tables); else the spec's stackRows
+      function fill(usable,pr,tilt,azimuth,extra,roofIndex,rowGap,stack){
         if(!usable.length)return [];
-        const h=slopeM*Math.cos(tilt*Math.PI/180),blockH=rows*h,stepY=blockH+(rowGap??p.rowGapM);
+        const rows=stack||rowsAll,h=slopeM*Math.cos(tilt*Math.PI/180),blockH=rows*h,stepY=blockH+(rowGap??p.rowGapM);
         const ring=usable.flatMap(part=>part[0]),xs=ring.map(q=>q[0]),ys=ring.map(q=>q[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),room=maxPanels-panels.length;
         let best=[],bestGroups=Infinity,bestLean=Infinity,bestBox=null,bestAt=null;
         // One pass: the modules of the layout whose first row band starts at y0 (and, for one lattice, first column at x0).
@@ -613,17 +614,26 @@
             // south 18 · north 36: "왜 북쪽이 더 많이 설치되지? 남쪽이 많이 설치되고 북쪽은 덜 설치되야맞는거 아닌가?"): a narrow roof
             // whose most modules would put the north tables ahead keeps its south face full instead.
             const sTilt=Math.max(form.pitchDeg,p.tiltDeg),tp=Math.tan(form.pitchDeg*Math.PI/180),tt=Math.tan(p.tiltDeg*Math.PI/180),raised=sTilt>form.pitchDeg;
-            const run=rows*slopeM*Math.cos(p.tiltDeg*Math.PI/180),ns=postSpan(run),ts=Math.tan(SHADE_ANGLE_DEG*Math.PI/180);
+            const ts=Math.tan(SHADE_ANGLE_DEG*Math.PI/180);
             const sRow=slopeM*Math.cos(sTilt*Math.PI/180)+p.rowGapM,rise=Math.tan(sTilt*Math.PI/180)-tp,sLow=raised?POST_BASE_M:FLUSH_POST_M;
-            const front=d=>-(d+ns.over)*tp+POST_BASE_M-ns.over*tt,back=d=>-(d+ns.over)*tp+POST_BASE_M+(run-ns.over)*tt;
-            // the nearest front edge, at least `from`, that the sun line down from (d1, z1) leaves in the sun: front(d) ≥ z1 − (d − d1)·tan 23°
-            const clear=(from,d1,z1)=>ts>tp+1e-6?Math.max(from,(z1+d1*ts+ns.over*(tp+tt)-POST_BASE_M)/(ts-tp)):from;
+            // A north table of k module rows: its depth (run), the height of its top edge (back) when its front edge lies d metres
+            // north of the ridge, and the nearest front edge, at least `from`, that the sun line down from (d1, z1) leaves in the
+            // sun (clear): front(d) = −(d + over)·tan pitch + POST_BASE_M − over·tan tilt ≥ z1 − (d − d1)·tan 23°
+            const tableOf=k=>{const run=k*slopeM*Math.cos(p.tiltDeg*Math.PI/180),ns=postSpan(run);
+              return {rows:k,run,back:d=>-(d+ns.over)*tp+POST_BASE_M+(run-ns.over)*tt,
+                clear:(from,d1,z1)=>ts>tp+1e-6?Math.max(from,(z1+d1*ts+ns.over*(tp+tt)-POST_BASE_M)/(ts-tp)):from};};
             const ds=up.flatMap(rings=>rings[0].map(q=>q[1]-ridgeY)),dMin=ds.length?Math.max(0,Math.min(...ds)):0,dMax=ds.length?Math.max(...ds):0;
             const tryFaces=cut=>{const s=fill(cut>0?clipHalf(down,ridgeY-cut,-1):down,pr,sTilt,azDown,{face:'south'},si),at=across(s,-1),sp=postSpan(at.spanM);
-              const top=s.length?sLow+(raised?(at.spanM-sp.over)*rise:0)-at.nearM*tp:0,want=[];
-              for(let d=clear(dMin,s.length?-at.nearM:0,top);d+run<=dMax+1e-6&&want.length<200;d=clear(d+run+p.rowGapM,d+run,back(d)))want.push(d);
-              const bands=[];for(const d of want){if(limited)break;bands.push(fill(clipHalf(clipHalf(up,ridgeY+d-.001,1),ridgeY+d+run+.011,-1),pr,p.tiltDeg,azDown,{face:'north'},si));}
-              return {south:s,north:bands.flat(),bands,sAt:at,sp,sTop:top};};
+              const top=s.length?sLow+(raised?(at.spanM-sp.over)*rise:0)-at.nearM*tp:0;
+              // North tables of stackRows rows. Where none fits in the sun behind the south face (a narrow roof: the winter shadow
+              // of a full south face leaves less than a table's depth), tables of fewer rows stand there, down to one (owner,
+              // 2026-12-07, on 음성 용계리 301-6, south 32 · north 0: "북쪽에는 모듈이 갑자기 설치가 아예안되어있는데 이거 정상 맞아?").
+              let bands=[],nt=tableOf(rows);
+              for(let k=rows;k>=1&&!limited;k--){const tb=tableOf(k),want=[],got=[];
+                for(let d=tb.clear(dMin,s.length?-at.nearM:0,top);d+tb.run<=dMax+1e-6&&want.length<200;d=tb.clear(d+tb.run+p.rowGapM,d+tb.run,tb.back(d)))want.push(d);
+                for(const d of want){if(limited)break;got.push(fill(clipHalf(clipHalf(up,ridgeY+d-.001,1),ridgeY+d+tb.run+.011,-1),pr,p.tiltDeg,azDown,{face:'north'},si,undefined,k));}
+                if(got.flat().length){bands=got;nt=tb;break;}}
+              return {south:s,north:bands.flat(),bands,sAt:at,sp,sTop:top,nt};};
             let best=null;
             const southLeads=t=>t.south.length>=t.north.length,total=t=>t.south.length+t.north.length;
             for(let k=0;k<=3*rows&&!limited;k++){const t=tryFaces(k*sRow);
@@ -640,7 +650,8 @@
                   if(kept.length+pick.length<=room){kept.push(...pick);break;}}
                 break;}
               best={...best,north:kept};}
-            const {south,north,sAt,sp,sTop}=best||{south:[],north:[],sAt:{nearM:0,spanM:0},sp:postSpan(0),sTop:0};
+            const {south,north,sAt,sp,sTop,nt}=best||{south:[],north:[],sAt:{nearM:0,spanM:0},sp:postSpan(0),sTop:0,nt:tableOf(rows)};
+            const run=nt.run,back=nt.back;
             panels.push(...south,...north);
             // North face (owner, 2026-12-01, with the drawings' section: "북쪽으로 단순 20%를 북쪽으로만 비우는게 아니라 … 저렇게"): tables
             // facing south, each on its own frame, stand where the winter sun line (SHADE_ANGLE_DEG, the drawings' 23°) over the edge
@@ -656,7 +667,7 @@
             const gaps=startsM.slice(1).map((s,i)=>s-startsM[i]-run);
             info.faces.push({face:'south',mount:raised?'plane':'flush',azimuthDeg:azDown,tiltDeg:sTilt,panels:south.length,postMinM:south.length?sLow:0,postMaxM:sPost,
                runM:sAt.spanM,...sAt,topAboveRidgeM:south.length?r2(sTop):null},
-              {face:'north',mount:'tables',azimuthDeg:azDown,tiltDeg:p.tiltDeg,panels:north.length,shadeDeg:SHADE_ANGLE_DEG,runM:r2(run),spanM:r2(span),nearM:r2(near),
+              {face:'north',mount:'tables',azimuthDeg:azDown,tiltDeg:p.tiltDeg,panels:north.length,shadeDeg:SHADE_ANGLE_DEG,runM:r2(run),...(nt.rows<rows?{stackRows:nt.rows}:{}),spanM:r2(span),nearM:r2(near),
                tables:startsM.length,startsM,gapM:gaps.length?r2(Math.min(...gaps)):0,
                postMinM:north.length?POST_BASE_M:0,postMaxM:north.length?postHeight(run,form.pitchDeg,p.tiltDeg):0,
                // the highest module edge against the ridge: the top edge of the table nearest to it
