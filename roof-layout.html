@@ -12,6 +12,12 @@
     let html=await response.text();
     if(!html.includes('const PF_CONFIG='))throw new Error('편집기 버전을 확인할 수 없습니다.');
     html=html.replaceAll('/static/pathfinder/','/assets/pathfinder/');
+    // The API supplies the template. Load editor scripts from the same
+    // frontend release as the parent, even during independent deployments.
+    const version=new URL(document.querySelector('link[href*="assets/pathfinder/family-ui.css"]').href).searchParams.get('v');
+    if(version&&/^[a-f0-9]{16}$/.test(version)){
+      html=html.replace(/(\/assets\/pathfinder\/[\w.-]+\.(?:js|css)\?v=)[a-f0-9]+/g,(_,prefix)=>prefix+version);
+    }
     html=html.replace('</head>','<script>PF_CONFIG.apiBase='+JSON.stringify(backend)+';<\/script></head>');
     document.open();document.write(html);document.close();
   }catch(error){document.getElementById('status').textContent='편집기를 연결하지 못했습니다. '+error.message+' 잠시 후 새로고침해주세요.';}
