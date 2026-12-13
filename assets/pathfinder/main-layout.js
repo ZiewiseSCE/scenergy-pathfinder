@@ -16,15 +16,16 @@
   function roofChoice(m){if(m==='land')return {};const form=val('layoutRoofForm','auto'),pitch=String(val('layoutRoofPitch','')??'').trim(),mount=val('layoutRoofMount','tables');
     return {roofForm:PFLayout.ROOF_FORMS.includes(form)?form:'auto',...(pitch!==''?{roofPitchDeg:pitch}:{}),roofMount:PFLayout.ROOF_MOUNTS.includes(mount)?mount:'tables'};}
   function marginSpec(){const m=mode();return PFLayout.withMargin({...base(m),marginPct:val('layoutMarginPct',PFLayout.marginDefault(m).pct),...roofChoice(m)},m);}
-  // each roof's reading by outline (the server caches it too); a failed request leaves [] (every roof flat) for that outline
-  const formsCache=new Map();
-  function formsKey(g){return JSON.stringify(g?.type==='Feature'?g.geometry:g);}
-  async function ensureForms(geometry){if(mode()==='land'||!geometry)return;const key=formsKey(geometry);if(formsCache.has(key))return;
-    const base=window.BACKEND_URL||(typeof BACKEND_URL!=='undefined'?BACKEND_URL:'');let forms=[];
-    try{const r=await fetch(base+'/api/roof/form',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:geometry.type==='Feature'?geometry.geometry:geometry}),signal:AbortSignal.timeout(90000)});const d=await r.json();
-      if(r.ok&&d.ok&&Array.isArray(d.roofs))forms=d.roofs.map(x=>({form:x.form,ridge:x.ridge,pitchDeg:x.pitchDeg}));}catch(_){forms=[];}
-    formsCache.set(key,forms);}
-  function roofFormsOf(geometry){return mode()==='land'?undefined:formsCache.get(formsKey(geometry));}
+  const readings=PFRoofPlan.createFormReader();
+  function readForms(g,base){
+    return readings.read(g,shape=>PFRoofPlan.requestForms(shape,base,fetch));
+  }
+  async function ensureForms(geometry){
+    if(mode()==='land'||!geometry||!PFRoofPlan.needsReading(roofChoice('roof')))return;
+    const base=window.BACKEND_URL||(typeof BACKEND_URL!=='undefined'?BACKEND_URL:'');
+    await readForms(geometry,base);
+  }
+  function roofFormsOf(geometry){return mode()==='land'?undefined:readings.peek(geometry);}
   // A design saved before 이격 여유율 keeps its explicit gaps until the user changes a layout parameter.
   let legacy=null;
   const layoutInputs=()=>JSON.stringify(['modWidth','modHeight','installAngle','arrayStackRows','moduleOrient','layoutMarginPct','layoutRoofForm','layoutRoofPitch','layoutRoofMount'].map(id=>{const value=val(id,null);return value===null?null:String(value);}));
@@ -40,7 +41,7 @@
   async function buildAsync(geometry){
     const serial=++calculationSerial,site=identity(),data=cad(),revision=data.layoutRevision,params=JSON.stringify(spec());worker.cancel();
     const current=()=>{if(serial!==calculationSerial||site!==identity()||data!==cad()||revision!==cad().layoutRevision||params!==JSON.stringify(spec()))throw new DOMException('현장 또는 설정 변경으로 계산 취소','AbortError');};
-    await window.PFRoofPlanner?.ensure(geometry);current();await ensureForms(geometry);current();const i=input(geometry);if(i.blocked){window.showToast?.(i.reason);return blocked(i.reason);}const result=await worker.calculate(i);current();if(result.status==='invalid'||result.status==='budget_exceeded')throw new Error(result.reason);if(result.reason)window.showToast?.(result.reason);return result;
+    await window.PFRoofPlanner?.ensure(geometry);current();try{await ensureForms(geometry);}catch(error){current();throw error;}current();const i=input(geometry);if(i.blocked){window.showToast?.(i.reason);return blocked(i.reason);}const result=await worker.calculate(i);current();if(result.status==='invalid'||result.status==='budget_exceeded')throw new Error(result.reason);if(result.reason)window.showToast?.(result.reason);return result;
   }
   function identity(){const c=cad();if(c._layoutSiteIdentity)return c._layoutSiteIdentity;const g=window.currentAnalysisFeature?.geometry||c.parcel_geojson?.geometry||c._parcelGeoJSON?.geometry;return JSON.stringify([address(),c.mode||(typeof scanTarget!=='undefined'?scanTarget:window.scanTarget),g||[c.lat,c.lng]]);}
   function ids(){const key='pf-design:'+identity();try{let d=JSON.parse(localStorage.getItem(key)||'null');if(d?.layoutId&&d?.projectId)return d;d={layoutId:crypto.randomUUID(),projectId:crypto.randomUUID()};localStorage.setItem(key,JSON.stringify(d));return d;}catch(_){return {layoutId:crypto.randomUUID(),projectId:crypto.randomUUID()};}}
@@ -115,12 +116,15 @@
   window.addEventListener('message',async event=>{const d=event.data,entry=popups.get(d?.channel);if(!entry||event.origin!==entry.origin||event.source!==entry.popup||d.contractVersion!==PFLayout.VERSION)return;
     if(d.type==='PF_ROOF_ASSESS_CANCEL'){roofRequests.get(d.channel+':'+d.requestId)?.abort();return;}
     // the editor's roof readings (its outline) come through here: this page holds the license and waits for the server's job
-    if(d.type==='PF_ROOF_FORM_REQUEST'){const g=d.geometry;let forms=[];
-      try{if(g&&['Polygon','MultiPolygon'].includes(g.type)){const key=formsKey(g);if(!formsCache.has(key)){const base=entry.base;
-          const r=await fetch(base+'/api/roof/form',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:g}),signal:AbortSignal.timeout(90000)});const res=await r.json();
-          formsCache.set(key,r.ok&&res.ok&&Array.isArray(res.roofs)?res.roofs.map(x=>({form:x.form,ridge:x.ridge,pitchDeg:x.pitchDeg})):[]);}
-        forms=formsCache.get(key)||[];}}catch(_){forms=[];}
-      entry.popup.postMessage({type:'PF_ROOF_FORM_RESULT',contractVersion:PFLayout.VERSION,channel:d.channel,requestId:d.requestId,forms},entry.origin);return;}
+    if(d.type==='PF_ROOF_FORM_REQUEST'){
+      let forms=null;
+      try{
+        if(['Polygon','MultiPolygon'].includes(d.geometry?.type))forms=await readForms(d.geometry,entry.base);
+      }catch(_){/* The editor keeps the current layout and offers a retry. */}
+      if(popups.get(d.channel)===entry)entry.popup.postMessage({type:'PF_ROOF_FORM_RESULT',contractVersion:PFLayout.VERSION,
+        channel:d.channel,requestId:d.requestId,ok:!!forms,forms},entry.origin);
+      return;
+    }
     // Aborting only stops waiting (server work may finish and be cached); a toggle/close is not reported as a timeout or failure.
     if(d.type==='PF_ROOF_ASSESS_REQUEST'){const requestKey=d.channel+':'+d.requestId,controller=new AbortController();let timedOut=false;const timer=setTimeout(()=>{timedOut=true;controller.abort();},150000);roofRequests.set(requestKey,controller);try{const response=await fetch(entry.base+'/api/roof/assess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:d.geometry,refresh:!!d.refresh}),signal:controller.signal});const result=await response.json();entry.popup.postMessage({type:'PF_ROOF_ASSESS_RESULT',contractVersion:PFLayout.VERSION,channel:d.channel,requestId:d.requestId,result},entry.origin);}catch(error){if(!controller.signal.aborted||timedOut)entry.popup.postMessage({type:'PF_ROOF_ASSESS_RESULT',contractVersion:PFLayout.VERSION,channel:d.channel,requestId:d.requestId,result:{ok:false,message:timedOut?'영상 검토 시간이 초과되었습니다. 영상 분석을 다시 눌러 주세요.':error?.name==='AbortError'?'영상 검사가 중단되었습니다. 영상 분석을 다시 눌러 주세요.':'지붕 영상 조회에 실패했습니다.'}},entry.origin);}finally{clearTimeout(timer);roofRequests.delete(requestKey);}return;}
     if(d.type==='PF_LAYOUT_READY'){entry.popup.postMessage({type:'PF_LAYOUT_INIT',contractVersion:PFLayout.VERSION,channel:d.channel,session:entry.session},entry.origin);return;}

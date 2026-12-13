@@ -51,20 +51,25 @@
   function roofChoice(){if(layoutMode()==='land')return {};const form=$('pfRoofForm')?.value,pitch=String($('pfRoofPitch')?.value??'').trim(),mount=$('pfRoofMount')?.value;
     return {...(PFLayout.ROOF_FORMS.includes(form)?{roofForm:form}:{}),...(pitch!==''?{roofPitchDeg:pitch}:{}),...(PFLayout.ROOF_MOUNTS.includes(mount)?{roofMount:mount}:{})};}
   function sideField(){const box=$('pfRoofFormBox');if(box)box.hidden=layoutMode()==='land';}
-  // each roof's reading, once per outline (the server caches it as well); [] when it cannot be had: every roof is flat
-  const formsCache=new Map();
-  // a reading already had comes back at once (no await: the layout run keeps its order); the first one is fetched
-  function roofForms(g){if(layoutMode()==='land')return undefined;const key=JSON.stringify(g);if(formsCache.has(key))return formsCache.get(key);return fetchForms(g,key);}
-  // Through the studio (it holds the license and waits for the server's job), like the imagery review; a page opened on its
-  // own asks the server itself.
-  const formRequests=new Map();
-  async function fetchForms(g,key){let forms=[];
-    try{if(openerWindow&&validParent){const requestId=crypto.randomUUID();
-        forms=await new Promise(resolve=>{const timer=setTimeout(()=>{formRequests.delete(requestId);resolve([]);},120000);formRequests.set(requestId,value=>{clearTimeout(timer);resolve(value);});post('PF_ROOF_FORM_REQUEST',{requestId,geometry:g});});
-        forms=Array.isArray(forms)?forms:[];}
-      else{const base=q.get('backend')||'';const r=await fetch(base+'/api/roof/form',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({geometry:g}),credentials:'include',signal:AbortSignal.timeout(90000)});const d=await r.json();
-        if(r.ok&&d.ok&&Array.isArray(d.roofs))forms=d.roofs.map(x=>({form:x.form,ridge:x.ridge,pitchDeg:x.pitchDeg}));}}catch(_){forms=[];}
-    formsCache.set(key,forms);return forms;}
+  const formRequests=new Map(),readings=PFRoofPlan.createFormReader();
+  function roofForms(g){
+    if(layoutMode()==='land'||!PFRoofPlan.needsReading(roofChoice()))return undefined;
+    return readings.read(g,shape=>{
+      if(!openerWindow||!validParent)return PFRoofPlan.requestForms(shape,q.get('backend')||'',fetch,'include');
+      const requestId=crypto.randomUUID();
+      return new Promise((resolve,reject)=>{
+        function finish(reply){
+          clearTimeout(timer);
+          formRequests.delete(requestId);
+          if(reply?.ok===false||!Array.isArray(reply?.forms))reject(new Error(PFRoofPlan.formError));
+          else resolve(reply.forms);
+        }
+        const timer=setTimeout(finish,PFRoofPlan.formWaitMs+30000);
+        formRequests.set(requestId,finish);
+        try{post('PF_ROOF_FORM_REQUEST',{requestId,geometry:shape});}catch(_){finish();}
+      });
+    });
+  }
   const settings=document.createElement('div');settings.innerHTML='<label class="lb" for="pfRows">단수</label><input class="ip" id="pfRows" type="number" min="1" max="30" step="1">';$('ori').parentElement.appendChild(settings);
   // URL value, else the mode default (roof: 2 rows, land: 3 rows). rowSpacing / sideGap / setback are no longer read.
   $('pfRows').value=q.get('stackRows')??(q.get('mode')==='land'?'3':'2');
@@ -139,7 +144,7 @@
   window.syncOp=function(){if(!restoring)checkpoint();};
   // Returns 'ok', 'failed' (nothing changed; the reason is shown) or 'superseded' (a newer edit owns the result).
   window.autoLay=async function(){const g=geo();if(!g){T('먼저 영역을 완성하세요.');return 'failed';}if(curMo==='roof'&&roofObstacleCheck&&(!roofPrepared()||roofPrepared().status==='assessment_required')){if(!await reviewRoof())return 'failed';}
-    try{const spec=inputSpec(),expected=version;state('배치 계산 중…');let forms=roofObstacleCheck?undefined:roofForms(g);if(forms&&typeof forms.then==='function'){forms=await forms;if(expected!==version)return 'superseded';}const result=await client.calculate({geometry:g,arrayPacking:roofObstacleCheck?"rectangular":undefined,panelSpec:spec,keepouts:allKeepouts(),roofForms:forms},p=>state('배치 계산 중 · '+p.tested.toLocaleString()+'개 위치 확인'));if(expected!==version)return 'superseded';
+    try{const spec=inputSpec(),expected=version;state('배치 계산 중…');let forms=roofObstacleCheck?undefined:roofForms(g);if(forms&&typeof forms.then==='function'){try{forms=await forms;}catch(error){if(expected!==version)return 'superseded';throw error;}if(expected!==version)return 'superseded';}const result=await client.calculate({geometry:g,arrayPacking:roofObstacleCheck?"rectangular":undefined,panelSpec:spec,keepouts:allKeepouts(),roofForms:forms},p=>state('배치 계산 중 · '+p.tested.toLocaleString()+'개 위치 확인'));if(expected!==version)return 'superseded';
       // A size limit is not "nothing fits": keep the current panels and say what to do.
       if(result.status==='invalid'||result.status==='budget_exceeded'){state(result.reason);T(result.reason,7000);return 'failed';}
       needsLayout=false;mods=result.features.map(modFromPoly);const direction=PFOrientation.summarize(result.features,{latitude:cLa,tiltDeg:spec.tiltDeg,powerW:spec.powerW});lastLayoutMeta={azimuthAngle:direction.groups.length===1?direction.groups[0].azimuthDeg:null,efficiencyPct:Math.round(direction.factor*1000)/10,orientation:direction,layoutMode:spec.alignment};renMods();uSt();sn(4,true);ec(5,true);checkpoint();renderRoofReview();renderZones();marginNote();T(result.reason||mods.length+'장 배치 완료',result.reason?6000:undefined);return 'ok';
@@ -338,7 +343,7 @@
   // A draft survives a timed-out save that still committed: the head then carries the draft's own editSession.
   window.addEventListener('message',e=>{const d=e.data;if(!validParent||e.origin!==parentOrigin||e.source!==openerWindow||d?.channel!==channel||d.contractVersion!==PFLayout.VERSION)return;
     if(d.type==='PF_ROOF_ASSESS_RESULT'){const waiter=roofRequests.get(d.requestId);if(waiter){roofRequests.delete(d.requestId);waiter(d.result);}return;}
-    if(d.type==='PF_ROOF_FORM_RESULT'){const waiter=formRequests.get(d.requestId);if(waiter){formRequests.delete(d.requestId);waiter(Array.isArray(d.forms)?d.forms.map(x=>({form:x?.form,ridge:x?.ridge,pitchDeg:x?.pitchDeg})):[]);}return;}
+    if(d.type==='PF_ROOF_FORM_RESULT'){formRequests.get(d.requestId)?.(d);return;}
     if(d.type==='PF_LAYOUT_INIT'&&!initializing&&d.session?.layoutId===q.get('layoutId')){initializing=true;session=d.session;const apply=()=>{if(!km){setTimeout(apply,100);return;}const saved=session.data;image=saved?.image||'';if(saved){restore({geometry:saved.geometry,roofObstacleCheck:saved.roofObstacleCheck,roofPlan:saved.roofPlan,keepouts:saved.roofPlan?.customKeepouts||saved.keepouts,areas:saved.areas||[],pts:[],mods:saved.panelInstances.map(modFromPoly),params:saved.panelSpec,meta:{azimuthAngle:saved.azimuthAngle,efficiencyPct:saved.efficiencyPct,layoutMode:saved.layoutMode},address:saved.address,lat:saved.lat,lng:saved.lng,mode:saved.mode});}let restoredDraft=false;try{const draft=JSON.parse(localStorage.getItem('pf-layout-draft:'+session.layoutId)||'null');const ownCommit=typeof draft?.editSession==='string'&&String(saved?.clientMutationId||'').startsWith(draft.editSession+'-')&&session.revision>draft.baseRevision;if(draft?.draftSchema===1&&(draft.baseRevision===session.revision||ownCommit)){restore(draft.state);image='';restoredDraft=true;}}catch(_){}history=[JSON.stringify(snapshot())];historyIndex=0;initialized=true;renderRoofReview();modeHeader();marginNote();renderZones();post('PF_LAYOUT_INITIALIZED');state(restoredDraft?'저장되지 않은 변경을 복원했습니다. 저장 상태를 확인하세요.':'연결 완료 · 버전 '+session.revision);if(restoredDraft)save();};apply();}
     if(d.type==='PF_LAYOUT_REQUEST_CLOSE')requestClose();
     // Only an explicit apply failure keeps the editor open; older mains omit reason and mean "other site".

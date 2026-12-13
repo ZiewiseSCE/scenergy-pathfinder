@@ -43,5 +43,77 @@
       panelOverrides:{setbackM:0,tiltDeg:p.verifiedSlopeDeg},geometryKey:geometryKey(geometry)};
   }
   function serializable(state){if(!state)return null;const {preview,...assessment}=state.assessment||{};return {version:VERSION,geometryKey:state.geometryKey,assessment,settings:state.settings,customKeepouts:state.customKeepouts||[],reviewedAt:state.reviewedAt||null};}
-  return {VERSION,geometryKey,matchesGeometry,settings,prepare,serializable};
+  // Keep the same wait budget as our 202 job transport. A transport failure
+  // must never become a cached "flat" reading for every roof on the site.
+  const formWaitMs=20*60*1000;
+  const formError='지붕 형태를 확인하지 못했습니다. 다시 시도하거나 지붕 형태와 경사를 직접 지정해 주세요.';
+  function needsReading(spec){
+    return !spec.roofForm||spec.roofForm==='auto'||(spec.roofForm!=='flat'&&spec.roofPitchDeg==null);
+  }
+  function createFormReader(){
+    const saved=new Map(),inFlight=new Map();
+    const key=g=>geometryKey(g?.type==='Feature'?g.geometry:g);
+    function read(g,load){
+      const id=key(g);
+      if(!id)throw new Error(formError);
+      if(saved.has(id))return saved.get(id);
+      if(inFlight.has(id))return inFlight.get(id);
+      const task=(async()=>{
+        const values=await load(g?.type==='Feature'?g.geometry:g);
+        if(!Array.isArray(values)||values.some(v=>!['flat','gable'].includes(v?.form)))throw new Error(formError);
+        const forms=values.map(({form,ridge,pitchDeg})=>({form,ridge,pitchDeg}));
+        if(forms.length)saved.set(id,forms);
+        return forms;
+      })().catch(()=>{throw new Error(formError);}).finally(()=>inFlight.delete(id));
+      inFlight.set(id,task);
+      return task;
+    }
+    return {read,peek:g=>saved.get(key(g))};
+  }
+  function pause(ms,signal){
+    return new Promise((resolve,reject)=>{
+      signal.throwIfAborted();
+      const abort=()=>{clearTimeout(timer);reject(signal.reason);};
+      const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},ms);
+      signal.addEventListener('abort',abort,{once:true});
+    });
+  }
+  async function requestForms(geometry,base,send,credentials='same-origin'){
+    const signal=AbortSignal.timeout(formWaitMs);
+    const url=base+'/api/roof/form';
+    const response=await send(url,{method:'POST',headers:{'Content-Type':'application/json'},credentials,
+      body:JSON.stringify({geometry}),signal});
+    if(!response.ok)throw new Error(formError);
+    let data=await response.json();
+    // The standalone editor has no global job transport. Poll only the
+    // issuing origin, with the same deadline, without resubmitting the job.
+    if(response.status===202){
+      if(!data?.job_id||!data.pollUrl)throw new Error(formError);
+      const origin=new URL(url,location.href).origin;
+      const poll=new URL(data.pollUrl,origin);
+      if(poll.origin!==origin||poll.username||poll.password)throw new Error(formError);
+      let delay=1000,misses=0;
+      for(;;){
+        await pause(delay,signal);
+        delay=Math.min(4000,delay*1.4);
+        let res;
+        try{res=await send(poll.href,{signal,credentials,redirect:'error'});}
+        catch(err){if(!signal.aborted&&++misses<=4)continue;throw err;}
+        if(!res.ok){
+          if([429,502,503,504].includes(res.status)&&++misses<=4)continue;
+          throw new Error(formError);
+        }
+        misses=0;
+        const job=await res.json();
+        if(job.status==='cancelled'||job.status==='error')throw new Error(formError);
+        if(job.status!=='done')continue;
+        if(job.result?.httpStatus>=400)throw new Error(formError);
+        data=job.result?.data;
+        break;
+      }
+    }
+    if(!data?.ok||!Array.isArray(data.roofs)||!data.roofs.length)throw new Error(formError);
+    return data.roofs;
+  }
+  return {VERSION,geometryKey,matchesGeometry,settings,prepare,serializable,formWaitMs,formError,needsReading,createFormReader,requestForms};
 });

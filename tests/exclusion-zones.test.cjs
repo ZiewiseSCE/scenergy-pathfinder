@@ -25,7 +25,10 @@ function setup(){
     PFLayoutClient:class{cancel(){} async calculate(input){return core.calculate(input,ctx.turf);}},
     crypto:{randomUUID:()=>'id'},localStorage:{getItem:()=>null,setItem(){}},
     // A saved design exists only for the sites registered in harness.docs (keyed by address).
-    fetch:async()=>{const doc=harness.docs.get(ctx.currentAnalysisData.address);return {ok:true,json:async()=>({ok:true,layoutId:'layout',projectId:'project',revision:1,ticket:'t',data:doc?structuredClone(doc):undefined})};}};
+    fetch:async url=>{
+      if(url.endsWith('/api/roof/form'))return {ok:true,status:200,json:async()=>({ok:true,roofs:[{form:'flat'}]})};
+      const doc=harness.docs.get(ctx.currentAnalysisData.address);
+      return {ok:true,json:async()=>({ok:true,layoutId:'layout',projectId:'project',revision:1,ticket:'t',data:doc?structuredClone(doc):undefined})};}};
   ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('assets/pathfinder/turf-7.1.0.min.js','utf8'),ctx);
   const view=leaflet(ctx);
   for(const [start,end] of [['var _spModuleRenderer=','function getFeatureId('],['function getFeatureId(feature){','// Auto-scan candidate collection'],['// Analyze feature (F-6)','// Import the exact public cadastral geometry'],

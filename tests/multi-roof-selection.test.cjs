@@ -15,7 +15,9 @@ function setup(){
     PFLayout:core,PFRoofPlan:require('../assets/pathfinder/roof-plan.js'),
     PFRoofPlanner:{clear(){},prepareInput(g,p){return block?{blocked:true,reason:'no imagery'}:{geometry:g,panelSpec:p,keepouts:[]};},async ensure(g){calls.push(g);const h=holds.shift();if(h)await h.promise;if(fail){fail=false;throw new Error('assessment failed');}}},
     PFLayoutClient:class{cancel(){} async calculate(input){return core.calculate(input,ctx.turf);}},
-    fetch:async()=>({ok:false}),crypto:{randomUUID:()=>''},localStorage:{getItem:()=>null,setItem(){}},
+    fetch:async url=>url.endsWith('/api/roof/form')?
+      {ok:true,status:200,json:async()=>({ok:true,roofs:[{form:'flat'}]})}:{ok:false},
+    crypto:{randomUUID:()=>''},localStorage:{getItem:()=>null,setItem(){}},
   };
   ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('assets/pathfinder/turf-7.1.0.min.js','utf8'),ctx);
   ctx.L={geoJSON:f=>({getBounds:()=>({getCenter:()=>{const [lng,lat]=ctx.turf.center(f).geometry.coordinates;return {lat,lng};}})})};ctx.map={getCenter:()=>({lat:37,lng:127}),distance:(a,b)=>ctx.turf.distance([a.lng,a.lat],[b.lng,b.lat])*1000};
@@ -35,6 +37,14 @@ function setup(){
   vm.runInContext(html.slice(html.indexOf('var _spModuleRenderer='),html.indexOf('function getFeatureId(')),preview);
   const rendered=preview.renderPanelsFC({features:[]});assert.equal(pane.style.pointerEvents,'none');assert.equal(rendered.interactive,false);assert.equal(rendered.renderer.pane,'pfModulePreview','Panel texture canvas must not intercept roof clicks');
   const a=roof(127,'A'),b=roof(127.001,'B'),c=roof(127.002,'C');
+  const retry=setup(),normal=retry.ctx.fetch;
+  retry.ctx.fetch=async()=>({ok:false,status:504});
+  await retry.ctx.analyzeFeature(a,true);
+  assert.equal(retry.layers.size,0,'Failed lookup must not render a guessed flat roof');
+  assert.ok(retry.toasts.some(s=>s.includes('지붕 형태')));
+  retry.ctx.fetch=normal;
+  await retry.ctx.analyzeFeature(a,true);
+  assert.ok(retry.ctx.getTotalPanelCount()>0,'The same roof can be retried');
   let t=setup();assert.notEqual(t.ctx.getFeatureId(a),t.ctx.getFeatureId(b),'Separate roofs on the same parcel need separate selection IDs');
   assert.equal(t.ctx.getFeatureId(a),t.ctx.getFeatureId({...a,geometry:{coordinates:a.geometry.coordinates,type:'Polygon'}}),'Object key order must not change selection identity');
   await t.ctx.analyzeFeature(a,true);const countA=t.ctx.getTotalPanelCount();assert.ok(countA>0);

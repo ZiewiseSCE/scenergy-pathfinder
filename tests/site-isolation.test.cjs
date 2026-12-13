@@ -14,7 +14,9 @@ function setup(){
     renderPanelsFC:fc=>({fc,addTo(){}}),addEventListener(){},PFLayout:core,PFRoofPlan:require('../assets/pathfinder/roof-plan.js'),
     PFRoofPlanner:{clear(){},prepareInput(g,p){return {geometry:g,panelSpec:p,keepouts:[]};},async ensure(){}},
     PFLayoutClient:class{cancel(){} async calculate(input){return core.calculate(input,ctx.turf);}},
-    fetch:async()=>({ok:false}),crypto:{randomUUID:()=>''},localStorage:{getItem:()=>null,setItem(){}}};
+    fetch:async url=>url.endsWith('/api/roof/form')?
+      {ok:true,status:200,json:async()=>({ok:true,roofs:[{form:'flat'}]})}:{ok:false},
+    crypto:{randomUUID:()=>''},localStorage:{getItem:()=>null,setItem(){}}};
   ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync('assets/pathfinder/turf-7.1.0.min.js','utf8'),ctx);
   ctx.L={geoJSON:f=>({getBounds:()=>({getCenter:()=>{const [lng,lat]=ctx.turf.center(f).geometry.coordinates;return {lat,lng};}})})};ctx.map={getCenter:()=>({lat:37,lng:127}),distance:(a,b)=>ctx.turf.distance([a.lng,a.lat],[b.lng,b.lat])*1000};
   for(const [start,end] of [['function getFeatureId(feature){','// Auto-scan candidate collection'],['// Analyze feature (F-6)','// Import the exact public cadastral geometry'],
