@@ -37,6 +37,41 @@ function setup(){
   vm.runInContext(html.slice(html.indexOf('var _spModuleRenderer='),html.indexOf('function getFeatureId(')),preview);
   const rendered=preview.renderPanelsFC({features:[]});assert.equal(pane.style.pointerEvents,'none');assert.equal(rendered.interactive,false);assert.equal(rendered.renderer.pane,'pfModulePreview','Panel texture canvas must not intercept roof clicks');
   const a=roof(127,'A'),b=roof(127.001,'B'),c=roof(127.002,'C');
+  // The map must announce the wait before the API resolves, and no interim
+  // modules may reach the selected layers, finance or the saved document.
+  const ui=setup(),events=[],read=deferred(),load=ui.ctx.fetch;
+  let start;
+  ui.ctx.PFRoofProgress={
+    clear(){},
+    start(options){
+      start=options;
+      return {step:k=>events.push(k),finish:()=>events.push('finish'),close:()=>events.push('close'),fail:msg=>events.push(msg)};
+    }
+  };
+  ui.ctx.fetch=async url=>{if(url.endsWith('/api/roof/form'))await read.promise;return load(url);};
+  const selectingRoof=ui.ctx.analyzeFeature(a,true);
+  await tick();
+  assert.equal(start.read,true);assert.equal(start.saved,true);
+  assert.deepEqual(events,['form']);
+  assert.equal(ui.layers.size,0);assert.equal(ui.ctx.financeCount,undefined);
+  assert.equal(ui.ctx.currentAnalysisData._panelsFC,undefined);
+  read.resolve();await selectingRoof;
+  assert.deepEqual(events,['form','layout','saved','finish']);
+  assert.ok(ui.ctx.getTotalPanelCount()>0);
+  const face=ui.ctx.currentAnalysisData._panelsFC.roofFaces[0].faces[0];
+  assert.equal(face.shadeGapM,core.shadeGap(2*2.465,12));
+  ui.ctx.clearAnalysisOnly();
+  await ui.ctx.analyzeFeature(a,true);
+  assert.equal(start.read,false,'Do not announce another image request for a cached outline');
+  ui.ctx.clearAnalysisOnly();ui.ctx.scanTarget='land';events.length=0;
+  await ui.ctx.analyzeFeature(b,true);
+  assert.deepEqual(events,[],'No roof progress in land mode');
+  ui.ctx.clearAnalysisOnly();ui.ctx.scanTarget='building';ui.ctx.fetch=async()=>({ok:false,status:503});
+  await ui.ctx.analyzeFeature(b,true);
+  assert.match(events.at(-1),/지붕 형태/);
+  assert.equal(ui.layers.size,0);ui.ctx.fetch=load;
+  await start.retry();
+  assert.equal(events.at(-1),'finish');assert.ok(ui.ctx.getTotalPanelCount()>0);
   const retry=setup(),normal=retry.ctx.fetch;
   retry.ctx.fetch=async()=>({ok:false,status:504});
   await retry.ctx.analyzeFeature(a,true);

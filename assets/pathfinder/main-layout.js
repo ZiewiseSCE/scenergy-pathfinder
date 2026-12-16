@@ -38,10 +38,28 @@
   function input(geometry){const doc=cad().layoutDocument,same=doc&&PFRoofPlan.geometryKey(doc.geometry)===PFRoofPlan.geometryKey(geometry),keepouts=same?(doc.roofPlan?.customKeepouts||doc.keepouts||[]):[];const prepared=window.PFRoofPlanner?.prepareInput(geometry,spec(),keepouts)||{geometry,panelSpec:spec(),keepouts};const forms=roofFormsOf(geometry);return forms&&!prepared.blocked&&prepared.arrayPacking!=='rectangular'?{...prepared,roofForms:forms}:prepared;}
   function blocked(reason){return {type:'FeatureCollection',features:[],status:'assessment_required',reason,capacityKw:null,contractVersion:PFLayout.VERSION,engineVersion:PFLayout.ENGINE};}
   function build(geometry){const i=input(geometry);return i.blocked?blocked(i.reason):PFLayout.calculate(i,window.turf);}
-  async function buildAsync(geometry){
+  function startProgress(geometry,{saved=false,retry}={}){
+    if(mode()!=='roof'||!window.PFRoofProgress)return;
+    const scan=window.PFRoofPlanner?.enabled?.(geometry)&&!window.PFRoofPlanner.entry(geometry);
+    const read=PFRoofPlan.needsReading(roofChoice('roof'))&&!readings.peek(geometry);
+    return window.PFRoofProgress.start({scan,read,saved,retry});
+  }
+  async function buildAsync(geometry,progress){
     const serial=++calculationSerial,site=identity(),data=cad(),revision=data.layoutRevision,params=JSON.stringify(spec());worker.cancel();
     const current=()=>{if(serial!==calculationSerial||site!==identity()||data!==cad()||revision!==cad().layoutRevision||params!==JSON.stringify(spec()))throw new DOMException('현장 또는 설정 변경으로 계산 취소','AbortError');};
-    await window.PFRoofPlanner?.ensure(geometry);current();try{await ensureForms(geometry);}catch(error){current();throw error;}current();const i=input(geometry);if(i.blocked){window.showToast?.(i.reason);return blocked(i.reason);}const result=await worker.calculate(i);current();if(result.status==='invalid'||result.status==='budget_exceeded')throw new Error(result.reason);if(result.reason)window.showToast?.(result.reason);return result;
+    await window.PFRoofPlanner?.ensure(geometry);
+    current();
+    progress?.step('form');
+    try{await ensureForms(geometry);}catch(error){current();throw error;}
+    current();
+    const i=input(geometry);
+    if(i.blocked){window.showToast?.(i.reason);return blocked(i.reason);}
+    progress?.step('layout');
+    const result=await worker.calculate(i);
+    current();
+    if(result.status==='invalid'||result.status==='budget_exceeded')throw new Error(result.reason);
+    if(result.reason)window.showToast?.(result.reason);
+    return result;
   }
   function identity(){const c=cad();if(c._layoutSiteIdentity)return c._layoutSiteIdentity;const g=window.currentAnalysisFeature?.geometry||c.parcel_geojson?.geometry||c._parcelGeoJSON?.geometry;return JSON.stringify([address(),c.mode||(typeof scanTarget!=='undefined'?scanTarget:window.scanTarget),g||[c.lat,c.lng]]);}
   function ids(){const key='pf-design:'+identity();try{let d=JSON.parse(localStorage.getItem(key)||'null');if(d?.layoutId&&d?.projectId)return d;d={layoutId:crypto.randomUUID(),projectId:crypto.randomUUID()};localStorage.setItem(key,JSON.stringify(d));return d;}catch(_){return {layoutId:crypto.randomUUID(),projectId:crypto.randomUUID()};}}
@@ -71,6 +89,7 @@
     if(c.finance){c.finance.layoutId=doc.layoutId;c.finance.layoutRevision=doc.revision;}
     try{if(typeof panelGroup!=='undefined'){panelGroup.clearLayers();const layer=renderPanelsFC(c._panelsFC);layer.addTo(panelGroup);const selected=typeof selectedFeatures!=='undefined'&&window.currentAnalysisFeature&&selectedFeatures.get(getFeatureId(window.currentAnalysisFeature));if(selected){selected.layer=layer;selected.analysisData={...c};}}}catch(error){console.warn('layout preview',error);}
     drawZones();
+    window.PFDataMode?.showLayout?.(c._panelsFC);
     window.dispatchEvent(new CustomEvent('pf-layout-applied'));notify('설계 저장 및 반영: '+doc.panelCount+'장 · '+doc.capacityKw.toFixed(3)+' kW DC');return true;
   }
   function closeEditor(entry){if(editorView?.entry!==entry)return;clearTimeout(entry.readyTimer);clearTimeout(entry.closeTimer);popups.delete(entry.channel);for(const [key,controller] of roofRequests)if(key.startsWith(entry.channel+':')){controller.abort();roofRequests.delete(key);}editorView.root.remove();editorView=null;}
@@ -162,6 +181,6 @@
     if(!r.ok||!result.ok)throw new Error(serverText(result)||'저장 실패');apply(result.data,entry);return result.data;
   }
   async function saveReview(inputs,revision){const entry=lastSession,doc=cad().layoutDocument;if(!entry||entry.identity!==identity()||!doc||doc.revision!==revision)throw new Error('설계가 변경되었습니다. 다시 확인하세요.');const r=await fetch(entry.base+'/api/layouts/'+doc.layoutId+'/site-review',{method:'POST',headers:{'Content-Type':'application/json','X-Layout-Token':entry.session.ticket},body:JSON.stringify({revision,inputs})});const result=await r.json();if(!r.ok||!result.ok)throw new Error(r.status===409?'다른 창에서 수정되었습니다. 저장 설계를 다시 여세요.':'입력값을 확인하세요: '+(result.field||result.error));if(!apply(result.data,entry))throw new Error('현장이 변경되었습니다. 원래 현장에서 저장 설계를 다시 여세요.');return result.data;}
-  window.PFMainLayout={spec,marginSpec,mode,exclusionZones,input,build,buildAsync,open,refresh,prepareReport,identity,persist,saveReview,loadSaved,ensureForms,roofFormsOf,cancel:()=>{calculationSerial++;worker.cancel();}};
+  window.PFMainLayout={spec,marginSpec,mode,exclusionZones,input,build,buildAsync,startProgress,open,refresh,prepareReport,identity,persist,saveReview,loadSaved,ensureForms,roofFormsOf,cancel:()=>{calculationSerial++;worker.cancel();window.PFRoofProgress?.clear();}};
   window.openRoofLayoutTool=open;
 })();

@@ -373,3 +373,76 @@
 }
 .pf-family.pf-studio #settingsOverlay .glass-scroll {min-height:0;overscroll-behavior:contain;}
 .pf-roof-review [hidden],#pfEditorRoofReview [hidden] {display:none!important;}
+
+/* Leave the centre of the phone map available for selecting a roof. */
+#floatingDpadWrapper #pfAdjustToggle {display:none;}
+@media (max-width:700px) {
+  #floatingDpadWrapper #pfAdjustToggle {display:inline-flex;min-height:44px;min-width:56px;}
+  #pfAdjustToggle[aria-expanded=false]+#pfAdjustPad {display:none;}
+  #floatingDpadWrapper #pfAdjustToggle[aria-expanded=true] {position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);}
+}
+
+/* A solid reading surface keeps aerial photos and cadastral lines out of the type. */
+#pfRoofProgress {
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;z-index:16000;
+  width:min(444px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 28px);overflow:auto;
+  color:#112e33;background:#fff;border:1px solid #dce9e9;border-radius:22px;
+  font-family:var(--pf-font);text-align:left;padding:24px 26px 25px;word-break:keep-all;
+  box-shadow:0 20px 70px #00192040,0 4px 16px #00192018;
+}
+#pfRoofProgress::backdrop {background:rgba(9,29,37,.48);backdrop-filter:blur(2px);}
+#pfRoofProgress:not([open]),#pfRoofProgress [hidden],#pfRoofMini[hidden] {display:none!important;}
+#pfRoofProgress :is(.pf-rp-head,.pf-rp-meta,.pf-rp-brand,.pf-rp-actions) {display:flex;align-items:center;gap:8px;justify-content:space-between;}
+#pfRoofProgress .pf-rp-brand {color:#006969;font-weight:750;font-size:15px;}
+#pfRoofProgress button,#pfRoofMini {
+  border:0;padding:8px 13px;border-radius:10px;background:#edf4f4;color:#25464a;
+  font:inherit;font-size:14px;font-weight:650;line-height:1.5;cursor:pointer;
+}
+#pfRoofProgress button:hover {background:#dcebec;}
+#pfRoofProgress button:focus-visible,#pfRoofMini:focus-visible {outline:3px solid #008b87;outline-offset:3px;}
+#pfRoofProgress h2 {margin:18px 0 6px;font-size:clamp(21px,5vw,25px);font-weight:750;color:#112e33;line-height:1.35;letter-spacing:-.035em;}
+#pfRoofProgress p {margin:0;color:#405b60;font-size:15px;font-weight:500;line-height:1.6;overflow-wrap:anywhere;}
+#pfRoofProgress .pf-rp-meta {margin:23px 0 8px;font-size:14px;color:#425f64;font-variant-numeric:tabular-nums;}
+#pfRoofProgress strong {color:#006764;font-weight:750;}
+#pfRoofProgress :is(.pf-rp-track,.pf-rp-labels) {display:flex;gap:5px;}
+#pfRoofProgress :is(.pf-rp-track,.pf-rp-labels)>span {flex:1 1 0;min-width:0;}
+#pfRoofProgress .pf-rp-track span {height:9px;border-radius:5px;background:#e1ebec;overflow:hidden;}
+#pfRoofProgress .pf-rp-track [data-state=done] {background:#007874;}
+#pfRoofProgress .pf-rp-track [data-state=active] {background:#a5e1da;}
+#pfRoofProgress .pf-rp-track [data-state=active]::after,#pfRoofMini::before,
+#pfDataModeBar [data-job-status][data-busy=true]::after {
+  content:"";display:block;width:50%;height:100%;border-radius:inherit;background:#007874;
+  animation:pf-stage-sweep 1.4s ease-in-out infinite alternate;
+}
+@keyframes pf-stage-sweep {from{transform:translateX(0)}to{transform:translateX(100%)}}
+#pfRoofProgress .pf-rp-labels span {text-align:center;font-size:13px;line-height:1.4;color:#51696d;font-weight:550;margin-top:8px;}
+#pfRoofProgress .pf-rp-labels [data-state=active] {font-weight:800;color:#006764;}
+#pfRoofProgress[data-failed=true] .pf-rp-track [data-state=active] {background:#c65022;}
+#pfRoofProgress[data-failed=true] .pf-rp-track [data-state=active]::after,#pfRoofMini[data-failed=true]::before {display:none;}
+#pfRoofProgress .pf-rp-actions {justify-content:flex-end;margin-top:18px;}
+#pfRoofProgress [data-retry],#pfRoofMini {background:#075956;color:white;}
+#pfRoofProgress [data-retry]:hover,#pfRoofMini:hover {background:#074442;}
+#pfRoofMini {
+  position:fixed;bottom:calc(var(--pf-databar-top,100px) + 12px);z-index:3090;left:50%;transform:translateX(-50%);
+  max-width:calc(100vw - 24px);overflow:hidden;box-shadow:0 4px 14px #00273740;padding:11px 16px;
+  font-family:var(--pf-font);white-space:nowrap;
+}
+#pfRoofMini::before {position:absolute;bottom:0;left:0;background:#69ead5;height:4px;}
+.pf-family.pf-studio:has(#pfRoofMini:not([hidden])) #toastMsg {bottom:min(calc(var(--pf-databar-top,100px) + 68px),calc(100dvh - 64px));}
+.pf-family.pf-studio #pfDataModeBar [data-mode-help] {font-size:14px!important;color:#1b3b40;font-weight:550;word-break:keep-all;text-wrap:balance;}
+.pf-family.pf-studio #pfDataModeBar [data-job-status]:empty {display:none;}
+.pf-family.pf-studio #pfDataModeBar [data-job-status]:not(:empty) {
+  display:block;border-radius:9px;background:#e6f5f2;color:#075653;padding:7px 12px;overflow:hidden;
+  line-height:1.45;font-size:13px!important;font-weight:650;
+}
+.pf-family.pf-studio #pfDataModeBar [data-job-status][data-busy=true]:not(:empty) {background:#063e40;color:#fff;}
+#pfDataModeBar [data-job-status][data-busy=true]::after {background:#65e7cf;height:4px;margin-top:5px;}
+@media (max-width:420px) {
+  #pfRoofProgress {padding:18px;border-radius:18px;}
+  #pfRoofProgress .pf-rp-labels span {font-size:12px;}
+  #pfRoofMini {font-size:13px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  #pfRoofProgress .pf-rp-track [data-state=active]::after,#pfRoofMini::before,
+  #pfDataModeBar [data-job-status][data-busy=true]::after {animation:none;transform:translateX(50%);}
+}

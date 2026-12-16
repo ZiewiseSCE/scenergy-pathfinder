@@ -6,7 +6,7 @@
 <!-- 보안 정책: 외부 리소스 허용 -->
 <meta content="upgrade-insecure-requests" http-equiv="Content-Security-Policy"/>
 <title>SCEnergy 태양광 Pathfinder</title>
-<script src="assets/pathfinder/runtime-feedback.js?v=8b7e51308d43febd"></script>
+<script src="assets/pathfinder/runtime-feedback.js?v=f5636515581e6ae5"></script>
 <script src="assets/pathfinder/finance-preferences.js?v=3252ed3839f0294e"></script>
 <link href="/favicon.ico" rel="icon" type="image/x-icon"/>
 <link href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;☀️&lt;/text&gt;&lt;/svg&gt;" rel="icon"/>
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/pathfinder/tailwind.css?v=cf6e6e2387c32f36"/>
 <!-- Kakao Maps JS SDK: loaded dynamically via loadClientConfig() -->
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
-<script src="assets/pathfinder/turf-7.1.0.min.js?v=8b7e51308d43febd"></script>
+<script src="assets/pathfinder/turf-7.1.0.min.js?v=f5636515581e6ae5"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
         body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: 'Pretendard', sans-serif; }
@@ -781,18 +781,19 @@ select option{color:#0f172a;background:#ffffff;}
 #headerShadowBtn{background:rgba(245,158,11,.1);color:#f59e0b;border-color:rgba(245,158,11,.4);}
 #headerShadowBtn:hover{background:rgba(245,158,11,.25);}
 </style>
-</link><script src="assets/pathfinder/layout-core.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/layout-client.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/map-layers.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/device-registration.js?v=8b7e51308d43febd"></script><script src="assets/pathfinder/license-session.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/http-client.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/data-mode.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/check-wording.js?v=8b7e51308d43febd"></script>
+</link><script src="assets/pathfinder/layout-core.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/layout-client.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/map-layers.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/device-registration.js?v=f5636515581e6ae5"></script><script src="assets/pathfinder/license-session.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/http-client.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/data-mode.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/roof-progress.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/check-wording.js?v=f5636515581e6ae5"></script>
 <link rel="stylesheet" href="assets/pathfinder/workspace-nav.css?v=dc0dc0ab47d9f8ef">
-<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=8b7e51308d43febd"/>
-<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=8b7e51308d43febd"/>
-<link rel="stylesheet" href="assets/pathfinder/family-studio.css?v=8b7e51308d43febd"/>
-<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=8b7e51308d43febd"/>
+<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=f5636515581e6ae5"/>
+<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=f5636515581e6ae5"/>
+<link rel="stylesheet" href="assets/pathfinder/family-studio.css?v=f5636515581e6ae5"/>
+<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=f5636515581e6ae5"/>
 </head>
 <body class="bg-gray-100 pf-actions pf-studio pf-family">
 <!-- Public Access Key Modal -->
@@ -1733,7 +1734,8 @@ select option{color:#0f172a;background:#ffffff;}
 <div class="absolute right-6 top-1/2 -translate-y-1/2 z-[1400] pointer-events-none" id="floatingDpadWrapper">
 <div class="pointer-events-auto">
 <!-- [F-10] D-Pad -->
-<div class="crystal-dpad pf-glass p-2 mb-2 text-slate-50">
+<button type="button" id="pfAdjustToggle" class="pf-glass-btn pf-glass-btn--sm" aria-controls="pfAdjustPad" aria-expanded="false">미세조정</button>
+<div id="pfAdjustPad" class="crystal-dpad pf-glass p-2 mb-2 text-slate-50">
 <div class="flex justify-between items-center mb-2 border-b border-slate-700 pb-1"><span class="text-[11px] font-bold text-indigo-300 flex items-center gap-1"><i class="ph ph-crosshair"></i> 패널 미세조정 (D-Pad)</span><button class="pf-glass-btn pf-glass-btn--sm text-[11px] bg-slate-700 hover:bg-slate-600 px-1.5 py-0.5 rounded text-white border border-slate-600" onclick="window.resetCalibration()" type="button">초기화</button></div>
 <div class="flex flex-col items-center justify-center gap-2 pt-2 pb-1">
 <div class="grid grid-cols-3 gap-2">
@@ -6986,9 +6988,25 @@ async function analyzeFeatureSelection(feature, focusTab, options, epoch){
   window.currentAnalysisFeature = feature;
 
   // Build panels (base -> apply calibration)
+  const progress=PFMainLayout.startProgress?.(feature.geometry,{
+    saved:!isMultiSelectMode,
+    retry:()=>{if(epoch===featureAnalysisEpoch&&currentAnalysisFeature===feature)return analyzeFeature(feature,focusTab,options);}
+  });
   let baseFC;
-  try { baseFC = await PFMainLayout.buildAsync(feature.geometry); }
-  catch(error){ if(error.name!=="AbortError"&&epoch===featureAnalysisEpoch&&currentAnalysisFeature===feature)showToast(error.message); return; }
+  try {
+    baseFC = await PFMainLayout.buildAsync(feature.geometry,progress);
+  } catch(error) {
+    if(error.name!=="AbortError"&&epoch===featureAnalysisEpoch&&currentAnalysisFeature===feature){
+      if(progress)progress.fail(error.message,true);
+      else showToast(error.message);
+    }else progress?.close();
+    return;
+  }
+  try {
+    await applyFeatureSelection(feature,featureId,addr,baseFC,options,epoch,progress);
+  } finally { progress?.finish(); }
+}
+async function applyFeatureSelection(feature,featureId,addr,baseFC,options,epoch,progress){
   if(epoch!==featureAnalysisEpoch||currentAnalysisFeature!==feature)return;
   const fc = applyCalibrationToFC(baseFC);
 
@@ -7054,8 +7072,13 @@ try{
     }
   }catch(_e){}
 
-  if(!isMultiSelectMode)await PFMainLayout.loadSaved();
+  if(!isMultiSelectMode){
+    progress?.step('saved');
+    await PFMainLayout.loadSaved();
+  }
   if(epoch!==featureAnalysisEpoch||currentAnalysisFeature!==feature)return;
+  window.PFDataMode?.showLayout?.(currentAnalysisData._panelsFC);
+  if(baseFC.status==='assessment_required'&&!currentAnalysisData.layoutDocument)progress?.fail(baseFC.reason);
   const selected=selectedFeatures.get(featureId);
   if(selected)selected.analysisData={...currentAnalysisData};
   // AI analysis (F-15/16)
@@ -7109,6 +7132,7 @@ function _spSelectedAreaM2(){
 }
 
 function recomputeTotalsAfterSelectionChange(){
+  window.PFDataMode?.showLayout?.(selectedFeatures.size?currentAnalysisData._panelsFC:null);
   if(selectedFeatures.size)currentAnalysisData.area_m2=_spSelectedAreaM2();
   const total = getTotalPanelCount();
   updateResultCardBasics(currentAnalysisData.address||"선택된 구역 없음",total);
@@ -7242,6 +7266,7 @@ async function recalculateSelectedFeatures(){
   selectedFeatures = updated;
   const focused=selectedFeatures.get(getFeatureId(currentAnalysisFeature));
   if(focused)currentAnalysisData._panelsFC=focused.panelsFC;
+  window.PFDataMode?.showLayout?.(currentAnalysisData._panelsFC);
 
   const total = getTotalPanelCount();
   if(el("analysisCount")) el("analysisCount").innerText = `${total} 장`;
@@ -7253,6 +7278,15 @@ async function recalculateSelectedFeatures(){
 
 // -----------------------------
 // D-pad calibration (F-10)
+const adjustToggle=document.getElementById('pfAdjustToggle');
+if(adjustToggle){
+  adjustToggle.addEventListener('click',()=>{
+    const open=adjustToggle.getAttribute('aria-expanded')!=='true';
+    adjustToggle.setAttribute('aria-expanded',String(open));
+    adjustToggle.textContent=open?'접기':'미세조정';
+    if(!open)window.dpadHoldStop();
+  });
+}
 // -----------------------------
 function resetCalibrationInternal(recalc=true){
   calibration = { dx_m: 0, dy_m: 0, rot_deg: 0 };
@@ -11135,7 +11169,8 @@ window.markFeatureClicked = function(){ window.__featureClickLock = true; };
     }
 
     try{ if(typeof window.syncHardwareSelectionToCurrent === "function") window.syncHardwareSelectionToCurrent(); }catch(e){}
-    try{ if(typeof window.reCalculate === "function") window.reCalculate(); }catch(e){}
+    // Initial catalogue loading has no selected area to recalculate.
+    try{ if(typeof window.reCalculate === "function" && (typeof selectedFeatures==="undefined" || selectedFeatures.size)) window.reCalculate(); }catch(e){}
   }
 
   // Module size in metres: the API's width_m / height_m, else the catalog size text ("2,465 x 1,134 x 30", mm;
@@ -17800,7 +17835,7 @@ if(_prevSwitchTab3d){
 })();
 </script>
 <!-- ── 그림자 시뮬레이션 모듈 ── -->
-<script src="assets/pathfinder/shadow-base.js?v=8b7e51308d43febd"></script>
+<script src="assets/pathfinder/shadow-base.js?v=f5636515581e6ae5"></script>
 <script>
 (function(){
 "use strict";
@@ -17970,8 +18005,8 @@ if(typeof _origRenderAiFinal==='function'){
 })();
 </script>
 <!-- [신규 2026-04-30] AI 비서 채팅 모듈 — 헤더 옆 💬 AI 비서 버튼 + 우측 슬라이드 패널 자동 주입 -->
-<script src="assets/pathfinder/solbi-context.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/solbi-chat-cancel.js?v=8b7e51308d43febd"></script><script src="assets/pathfinder/solbi-notifications.js?v=8b7e51308d43febd"></script><script src="ai_assistant.js?v=ac74e23646058447"></script>
+<script src="assets/pathfinder/solbi-context.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/solbi-chat-cancel.js?v=f5636515581e6ae5"></script><script src="assets/pathfinder/solbi-notifications.js?v=f5636515581e6ae5"></script><script src="ai_assistant.js?v=ac74e23646058447"></script>
 <!-- [Phase 6.x] 모바일 솔비 진입 버튼 — 비서 아이콘 옆 자동 주입 -->
 <script>
 (function injectMobileSolbiBtn() {
@@ -18025,13 +18060,13 @@ if(typeof _origRenderAiFinal==='function'){
 })();
 </script>
 
-<script src="assets/pathfinder/orientation.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/roof-plan.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/roof-planner.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/panel-visuals.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/main-layout.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/site-review.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/shadow-runtime.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/scene-lifecycle.js?v=8b7e51308d43febd"></script>
-<script src="assets/pathfinder/solbi-guide.js?v=8b7e51308d43febd"></script></body>
+<script src="assets/pathfinder/orientation.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/roof-plan.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/roof-planner.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/panel-visuals.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/main-layout.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/site-review.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/shadow-runtime.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/scene-lifecycle.js?v=f5636515581e6ae5"></script>
+<script src="assets/pathfinder/solbi-guide.js?v=f5636515581e6ae5"></script></body>
 </html>
