@@ -188,7 +188,9 @@ document.getElementById('licenseForm').onsubmit=async event=>{
   event.preventDefault();const button=document.getElementById('loginButton'),msg=document.getElementById('msg'),token=document.getElementById('tokenInput').value.trim();
   if(!token)return;button.disabled=true;msg.textContent='라이선스 확인 중…';
   try{
-    const r=await fetch(BACKEND_URL+'/api/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({token,deviceLabel:PFDevice.label(),deviceHint:PFDevice.hint()})}),j=await r.json();
+    const loginPath=params.get('mobile')==='1'?'/api/auth/license':'/api/auth/verify';
+    const r=await fetch(BACKEND_URL+loginPath,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({token,deviceLabel:PFDevice.label(),deviceHint:PFDevice.hint()})}),j=await r.json();
+    if(r.status===403&&j.error==='solbi_mobile_restricted')throw new Error('사용이 제한되었습니다.');
     if(!r.ok||!j.ok)throw new Error(PFDevice.errorMessage(j,r.status));
     if(params.get('mobile')==='1'){
       const form=document.createElement('form');form.method='POST';form.action=BACKEND_URL+'/api/auth/browser-session';

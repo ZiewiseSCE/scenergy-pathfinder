@@ -18032,7 +18032,38 @@ if(typeof _origRenderAiFinal==='function'){
       "gap:4px","margin-left:6px"
     ].join(";");
     btn.innerHTML = "📱 솔비 모바일";
-    btn.onclick = function(){ location.href = "https://pathfinder-api.ziewise.com/qr"; };
+    btn.onclick = async function(){
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        // The page can be cross-site with third-party cookies disabled.
+        const key = window.PFHTTP?.credential();
+        if (!key) throw new Error();
+        const response = await fetch("https://pathfinder-api.ziewise.com/api/license/check", {
+          method: "POST", credentials: "include", cache: "no-store", redirect: "error",
+          headers: {"Content-Type":"application/json"}, body: JSON.stringify({token:key}),
+          signal: controller.signal
+        });
+        const data = await response.json();
+        if (key !== window.PFHTTP?.credential()) return;
+        if (!response.ok || data.ok !== true || data.valid !== true) throw new Error();
+        if (data.solbiMobile === false) {
+          window.alert("사용이 제한되었습니다.");
+          return;
+        }
+        if (data.solbiMobile !== true) throw new Error();
+        location.href = "https://pathfinder-api.ziewise.com/qr";
+      } catch (_) {
+        window.alert("솔비 모바일 사용 권한을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      } finally {
+        clearTimeout(timeout);
+        btn.removeAttribute("aria-busy");
+        btn.disabled = false;
+      }
+    };
     return btn;
   }
   function tryInject() {

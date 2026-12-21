@@ -61,4 +61,43 @@ for(const id of ['bottomStatusPanel','bottomStatusInner','floatingDpadWrapper'])
   assert.equal(btn.className,'pf-glass-btn');assert.doesNotMatch(btn.style.cssText,/22d3ee|background|border|transition/);
   assert.equal(btn.onmouseover,undefined);assert.equal(btn.onmouseout,undefined);
 }
+// Use the real mobile button callback and controlled server responses. No real account or storage.
+(async () => {
+  const api='https://pathfinder-api.ziewise.com';
+  const ctx={document:{createElement:()=>({style:{},setAttribute(){},removeAttribute(){}})},
+    location:{href:'./solar_pathfinder.html'},AbortController,setTimeout,clearTimeout};
+  let key='fixture',calls=0,alerts=[],reply;
+  ctx.window={PFHTTP:{credential:()=>key},alert:text=>alerts.push(text)};
+  ctx.fetch=async (url,options)=>{
+    calls++;
+    assert.equal(url,api+'/api/license/check');
+    assert.equal(options.credentials,'include');
+    assert.equal(options.cache,'no-store');
+    assert.equal(JSON.parse(options.body).token,key);
+    return {ok:true,json:async()=>reply};
+  };
+  vm.createContext(ctx);
+  vm.runInContext(extract('  function makeBtn() {','  function tryInject() {')+';this.makeBtn=makeBtn;',ctx);
+  const btn=ctx.makeBtn();
+  reply={ok:true,valid:true,solbiMobile:false};
+  await Promise.all([btn.onclick(),btn.onclick()]);
+  assert.equal(calls,1);
+  assert.deepEqual(alerts,['사용이 제한되었습니다.']);
+  assert.equal(ctx.location.href,'./solar_pathfinder.html');
+  assert.equal(btn.disabled,false);
+  reply={ok:true,valid:true};
+  await btn.onclick();
+  assert.equal(ctx.location.href,'./solar_pathfinder.html');
+  reply={ok:true,valid:true,solbiMobile:true};
+  const beforeSwitch=btn.onclick();key='different';await beforeSwitch;
+  assert.equal(ctx.location.href,'./solar_pathfinder.html');
+  await btn.onclick();
+  assert.equal(ctx.location.href,api+'/qr');
+  ctx.location.href='./solar_pathfinder.html';
+  ctx.fetch=async()=>{throw Error('network');};
+  await btn.onclick();
+  assert.equal(ctx.location.href,'./solar_pathfinder.html');
+  assert.equal(btn.disabled,false);
+  console.log('PASS Solbi mobile entry checks the active license before opening QR');
+})().catch(error=>{console.error(error);process.exitCode=1;});
 console.log('PASS studio liquid glass: family-glass.css linked last, every floating surface/control classed, D-Pad and layer button named, progress/loader/솔비 모바일 glass by class.');
