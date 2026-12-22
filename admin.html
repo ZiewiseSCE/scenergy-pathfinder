@@ -86,7 +86,7 @@
     @media(prefers-reduced-motion:reduce){.pf-admin *{transition:none!important}}
   </style>
 
-<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=78396a30241cee80"/>
+<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=e6af54dc5d81fbce"/>
 </head>
 <body class="pf-family pf-admin">
   <header class="console-header">
@@ -256,7 +256,8 @@ function session(){
   // 등록 브라우저: LIC 하나에 최대 deviceLimit개(등록한 PC의 다른 브라우저는 자동 등록), 가장 최근에 쓴 것부터
   function deviceCell(it){
     const limit=Number(it.deviceLimit)||1, devices=Array.isArray(it.devices)?it.devices:(it.device?[it.device]:[]);
-    const head='LIC · 브라우저 '+(limit>1?'최대 '+limit+'개':'1개');
+    const head='LIC · 브라우저 '+(limit>1?'최대 '+limit+'개':'1개')+
+      (it.pcLocked===true?'<br><strong>PC 1대 고정</strong> · 변경 시 기기 리셋 필요':'');
     if(!devices.length)return head+'<br>첫 로그인 시 자동 등록';
     return head+'<ul class="device-list">'+devices.map(d=>'<li>'+safeText(d.label)+'<br><small>등록 '+safeText(deviceDate(d.registeredAt))+'<br>최근 사용 '+safeText(deviceDate(d.lastSeenAt))+'</small></li>').join('')+'</ul>';
   }

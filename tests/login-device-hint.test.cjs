@@ -24,6 +24,11 @@ function hint(ua, gpu) {
     document: { cookie: '', createElement: () => ({ getContext: kind => (kind === 'webgl' ? gl : null) }) } };
   context.window = context;
   vm.runInNewContext(source, context);
+  const locked=context.PFDevice.errorMessage({msg:'device_pc_locked'},403);
+  assert.match(locked,/처음 등록한 PC/);
+  assert.match(locked,/기기 리셋/);
+  assert.doesNotMatch(locked,/시간 뒤|자동으로 등록/);
+  assert.match(context.PFDevice.errorMessage({msg:'device_already_registered',retryAfter:7200},403),/2시간 뒤/);
   return context.PFDevice.hint();
 }
 const gpu = 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)';

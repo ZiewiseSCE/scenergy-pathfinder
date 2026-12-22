@@ -51,6 +51,7 @@
   }
   function errorMessage(data,status){
     const code=data?.error||data?.msg;
+    if(code==='device_pc_locked')return '처음 등록한 PC에서만 사용할 수 있습니다. PC를 변경하려면 관리자에게 기기 리셋을 요청하세요.';
     if(code==='device_already_registered'){
       /* Only while the LIC is in use on another PC: the server says when it may move here. */
       const wait=Number(data?.retryAfter)||0,when=wait>=3600?'약 '+Math.ceil(wait/3600)+'시간 뒤':wait>0?'약 '+Math.max(1,Math.ceil(wait/60))+'분 뒤':'사용이 끝나면';
