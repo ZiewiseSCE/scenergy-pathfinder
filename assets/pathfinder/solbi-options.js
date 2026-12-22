@@ -6,7 +6,7 @@
        action   {id, expiresAt, addresses, count, groups:[{key,label,value,options:[{value,label,detail,featured}],
                  showWhen:{key,value}?, multiple?, image?}],   (a group with showWhen is rendered hidden unless the named group
                  has that value; `multiple`: chips that toggle, the value a list — 뺄 지붕, none chosen = every roof; `image`:
-                 a data:image/jpeg URL drawn above the chips — the address's roofs numbered on the aerial image)
+                 a data:image/jpeg URL with labels; optional roofView gives a clean image with positions for crowded roofs)
                  email:{label,value,required,mailReady,multiple}, submitLabel, cancelLabel}
        send     (message, extraContext) => Promise<boolean> | boolean : hands a chat message to the page's own send path.
                 Submit sends '이 조건으로 분석해줘' with {analysisOptions:{id,mode,moduleId,inverterId,marginPct,roofForm,roofPitchDeg and
@@ -88,6 +88,39 @@
     '.pf-solbi-options-status:empty{display:none}',
     '.pf-solbi-options-status[data-tone="fail"]{color:#a3262a}',
     '.pf-solbi-options-status[data-tone="ok"]{color:#136c48}',
+    '.pf-solbi-options .pf-solbi-options-roof-picker{container-type:inline-size;margin-top:12px;min-width:0}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-label{align-items:center;justify-content:space-between;margin-bottom:8px}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-picked{color:#09565b;font-size:.83em;font-weight:650;background:#def1ee;border-radius:7px;padding:3px 7px}',
+    '.pf-solbi-options-roof-map{width:100%;position:relative;overflow:hidden;border:1px solid #b0c7ca;background:#dce8e9;border-radius:10px;isolation:isolate}',
+    '.pf-solbi-options-roof-map>img{display:block;position:absolute;max-width:none!important;max-height:none!important;height:auto;margin:0;border:0;border-radius:0}',
+    '.pf-solbi-options-roof-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;',
+    'width:24px;height:24px;border:2px solid #fff;border-radius:50%;background:#122e49;color:#fff;font:700 12px/1 system-ui;box-shadow:0 1px 4px #0007}',
+    '.pf-solbi-options-roof-pin[data-focus="true"]{background:#00686c;box-shadow:0 2px 6px #0009}',
+    '.pf-solbi-options-roof-pin[data-excluded="true"]{background:#5b6066;border-style:dashed}',
+    '.pf-solbi-options-roof-target{position:absolute;transform:translate(-50%,-50%);width:14px;height:14px;border:2px solid #ffcd42;',
+    'border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px #153943,inset 0 0 0 1px #153943}',
+    '.pf-solbi-options-roof-target:after{content:"";position:absolute;left:4px;top:12px;width:2px;height:10px;background:white;box-shadow:0 0 1px 1px #153943}',
+    '.pf-solbi-options-roof-target[data-up="true"]:after{top:auto;bottom:12px}',
+    '.pf-solbi-options-roof-picker button{appearance:none;cursor:pointer;min-height:44px;border-radius:9px;border:1px solid #b9cdce;background:#fff;',
+    'color:#143f47;padding:5px 8px;margin:0;font:inherit;font-size:.86em;font-weight:650;line-height:1.25;white-space:normal;text-align:center}',
+    '.pf-solbi-options-roof-picker button:focus-visible,.pf-solbi-options-roof-picker select:focus-visible{outline:3px solid #ab5b08;outline-offset:1px}',
+    '.pf-solbi-options-roof-picker button[aria-pressed="true"]{color:#fff;background:#0c6869;border-color:#075455}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-meta{display:flex;align-items:center;gap:4px;justify-content:space-between;color:#355361;font-size:.84em;min-height:38px}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-meta button{color:#075b61;background:transparent;border:none;font-size:1em;padding:4px;flex-shrink:0;text-decoration:underline;text-underline-offset:3px}',
+    '.pf-solbi-options-roof-items{display:grid;gap:5px;padding:1px;min-width:0}',
+    '.pf-solbi-options-roof-items[data-expanded="true"]{max-height:238px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}',
+    '.pf-solbi-options-roof-row{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;padding:6px;border-radius:10px;background:#fff;border:1px solid #d0dfdf}',
+    '.pf-solbi-options-roof-row[data-current="true"]{background:#e5f5f1;border-color:#0c6869}',
+    '.pf-solbi-options-roof-caption{flex:1;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:8px;min-width:0;line-height:1.35;font-weight:700;color:#173b42}',
+    '.pf-solbi-options-roof-caption small{font-size:.82em;font-weight:500;color:#426168;font-variant-numeric:tabular-nums}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-locate{min-width:44px;padding-inline:5px}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-include{min-width:58px;padding-inline:5px}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-include[aria-pressed="false"]{color:#863818;border-color:#d5b19c;background:#fff9f3}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-expand,.pf-solbi-options-roof-picker .pf-solbi-options-roof-reset{width:100%;margin-top:6px;color:#09585d}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-reset{border:0;background:transparent;text-decoration:underline;text-underline-offset:3px}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-jump{display:block;max-width:100%;width:100%;font:inherit;font-size:16px;line-height:1.4;color:#193b42;border:1px solid #b9cdce;border-radius:8px;min-height:44px;background:#fff;padding:6px;margin:0 0 6px}',
+    '.pf-solbi-options-roof-picker .pf-solbi-options-roof-tip{font-size:.83em;line-height:1.5;color:#385760;margin:7px 0 0}',
+    '@container (max-width:202px){.pf-solbi-options-roof-row{flex-wrap:wrap}.pf-solbi-options-roof-caption{flex-basis:100%}.pf-solbi-options-roof-row button{flex:1}}',
     '.pf-solbi-options [disabled]{cursor:default;opacity:.55}',
     '.pf-solbi-options[data-state]:not([data-state="open"]) .pf-solbi-options-chip[aria-pressed="true"]{opacity:1}',
     '.pf-solbi-options [hidden]{display:none!important}',
@@ -119,6 +152,191 @@
   }
 
   function same(a, b) { return String(a) === String(b); }
+
+  // Display-only grouping. Every roof keeps the original area rank. Only an explicit
+  // inclusion toggle edits roofExclude, never browsing, zooming or opening the list.
+  function roofPicker(doc, field, group, picks, controls, state, selected, setExcluded) {
+    var opts = group.options;
+    var view = group.roofView || {};
+    var points = Array.isArray(view.points) ? view.points : [];
+    var overview = Array.isArray(view.shown) ? view.shown : [];
+    var count = opts.length, focus = null, enlarged = false, expanded = false;
+    var compact = count > 5 ? 2 : count;
+    var lastMain = null, lastExclude = null;
+    function add(target, tag, cls, text) {
+      var el = make(doc, tag, cls, text);
+      target.appendChild(el);
+      return el;
+    }
+    function button(parent, cls, text, run) {
+      var el = add(parent, 'button', cls, text);
+      el.type = 'button';
+      el.setAttribute('type','button');
+      el.addEventListener('click', function () { if (state() === 'open') run(); });
+      controls.push(el);
+      return el;
+    }
+    function point(n) {
+      var p = points[n - 1];
+      return Array.isArray(p) && p.length === 2 && p.every(function (v) {
+        return typeof v === 'number' && v >= 0 && v <= 1;
+      }) ? p : null;
+    }
+    function jumpTo(n) {
+      focus = n; enlarged = false;
+      draw();
+    }
+    field.className += ' pf-solbi-options-roof-picker';
+    picks.setAttribute('aria-live','polite');
+    var map, photo, pins;
+    if (points.length === count && typeof view.plain === 'string' && view.plain &&
+        typeof view.aspect === 'number' && view.aspect > 0 && isFinite(view.aspect)) {
+      map = add(field, 'div', 'pf-solbi-options-roof-map');
+      map.style.aspectRatio = '1 / ' + view.aspect;
+      photo = add(map, 'img', '');
+      photo.alt = '분석 대상 건물 외곽과 지붕 위치';
+      photo.src = 'data:image/jpeg;base64,' + view.plain;
+      pins = add(map, 'div', '');
+      pins.setAttribute('aria-hidden','true');
+    } else if (typeof group.image === 'string' && group.image.indexOf('data:image/jpeg;base64,') === 0) {
+      // A restored draft can still contain a single, already labelled bitmap.
+      var old = add(field, 'details', 'pf-solbi-options-list');
+      add(old, 'summary', '', '이전 번호 지도 보기');
+      add(old, 'img', 'pf-solbi-options-image').src = group.image;
+    }
+    var meta = add(field, 'div', 'pf-solbi-options-roof-meta');
+    var caption = add(meta, 'span', '');
+    caption.setAttribute('aria-live', 'polite');
+    var zoom = button(meta, 'pf-solbi-options-roof-zoom', '확대', function () { enlarged = !enlarged; draw(); });
+    var resetView = button(meta, 'pf-solbi-options-roof-overview', '전체 지도', function () { jumpTo(null); });
+    var jump = add(field,'select','pf-solbi-options-roof-jump');
+    jump.setAttribute('aria-label','지붕 번호로 바로 찾기');
+    controls.push(jump);
+    add(jump,'option','','번호로 바로 찾기').value = '';
+    var items = add(field,'div','pf-solbi-options-roof-items');
+    items.id = field.getAttribute('aria-labelledby') + '-roofs';
+    var rows = opts.map(function (opt) {
+      var n = opt.value;
+      var choice = add(jump,'option','',opt.label+' · '+opt.detail);
+      choice.value = String(n);
+      var row = add(items,'div','pf-solbi-options-roof-row');
+      var label = add(row,'div','pf-solbi-options-roof-caption',opt.label);
+      add(label,'small','',opt.detail);
+      var locate = button(row,'pf-solbi-options-roof-locate','위치',function () { jumpTo(same(focus,n) ? null : n); });
+      locate.setAttribute('aria-label',opt.label+' 위치 보기');
+      locate.hidden = !map || !point(n);
+      var toggle = button(row,'pf-solbi-options-roof-include','',function () {
+        var list = selected().exclude;
+        var next = list.filter(function (v) { return !same(v,n); });
+        if (list.length === next.length) next.push(n);
+        if (next.length >= count) {
+          tip.textContent = '분석할 지붕을 하나 이상 남겨 주세요.';
+          return;
+        }
+        setExcluded(next.sort(function (a,b) { return a-b; }));
+        draw();
+      });
+      toggle.setAttribute('aria-label',opt.label+' 분석에 포함');
+      return {n:n, row:row, locate:locate, toggle:toggle, choice:choice};
+    });
+    var more = button(field,'pf-solbi-options-roof-expand','',function () {
+      expanded = !expanded;
+      if (!expanded) { focus = null; enlarged = false; items.scrollTop = 0; }
+      draw();
+    });
+    more.setAttribute('aria-controls',items.id);
+    var reset = button(field,'pf-solbi-options-roof-reset','모두 포함하기',function () { setExcluded([]); draw(); });
+    var tip = add(field,'p','pf-solbi-options-roof-tip');
+    tip.setAttribute('role','status');
+    jump.addEventListener('change',function () {
+      if (state() !== 'open') return;
+      var found = rows.filter(function (r) { return same(r.n,jump.value); })[0];
+      jumpTo(found ? found.n : null);
+      if (found) items.scrollTop += found.row.getBoundingClientRect().top - items.getBoundingClientRect().top;
+    });
+    function drawMap(n,main,excluded) {
+      function isOut(number) {
+        return !main && excluded.some(function (v) { return same(v,number); });
+      }
+      if (!map) {
+        zoom.hidden = resetView.hidden = true;
+        caption.textContent = main ? '주소 지점 기준' : group.image ? '번호는 면적이 큰 순서입니다.' : '지도 없음 · 면적이 큰 순서입니다.';
+        return;
+      }
+      var p = point(n);
+      var factor = enlarged && p ? 2.5 : 1;
+      function shift(value) { return Math.min(0, Math.max(1-factor, .5-value*factor)); }
+      var x = p ? shift(p[0]) : 0, y = p ? shift(p[1]) : 0;
+      photo.style.width = factor * 100 + '%';
+      photo.style.left = 100*x+'%'; photo.style.top = 100*y+'%';
+      pins.textContent = '';
+      var placed = [], shown = [];
+      // Use a conservative phone width even before the reply enters the document.
+      var w = Math.min(160, map.clientWidth || 160), h = w * view.aspect;
+      (p ? [n] : main ? [] : overview).forEach(function (number) {
+        var pt = point(number);
+        if (!pt) return;
+        var cx = (factor*pt[0]+x)*w, cy = (factor*pt[1]+y)*h;
+        if (placed.some(function (b) { return Math.hypot(b.x-cx,b.y-cy) < 36; })) return;
+        if (!p && (cx < 12 || cy < 12 || cx > w-12 || cy > h-12)) return;
+        placed.push({x:cx,y:cy}); shown.push(number);
+        var pinX = 100*cx/w+'%', pinY = 100*cy/h+'%', offset = 0;
+        if (p) {
+          // Keep the roof itself visible, particularly on very small outlines.
+          var ring = add(pins,'span','pf-solbi-options-roof-target');
+          ring.style.left = pinX;
+          ring.style.top = pinY;
+          offset = cy > h/2 ? -29 : 29;
+          ring.setAttribute('data-up',String(offset < 0));
+        }
+        var pin = add(pins,'span','pf-solbi-options-roof-pin',String(number));
+        pin.setAttribute('data-focus',p?'true':'false');
+        pin.setAttribute('data-excluded',String(isOut(number)));
+        pin.style.left = 'clamp(13px,'+pinX+',100% - 13px)';
+        pin.style.top = 'clamp(13px,'+pinY+' + '+offset+'px,100% - 13px)';
+      });
+      caption.textContent = p ? n+'번 위치'+(isOut(n)?' · 제외':'') : main ? '대표 위치 미확인' :
+        shown.length ? '지도에 '+shown.join('·')+'번 표시' : '목록에서 위치를 확인하세요.';
+      resetView.hidden = !p || main;
+      zoom.hidden = !p;
+      zoom.textContent = enlarged ? '축소' : '확대';
+      zoom.setAttribute('aria-pressed',String(!!enlarged));
+    }
+    function draw() {
+      var selection = selected(), main = selection.main;
+      var kept = count - selection.exclude.length;
+      if (lastMain !== main) { enlarged = false; lastMain = main; }
+      lastExclude = selection.exclude;
+      var n = main ? view.main : focus;
+      picks.textContent = main ? '대표 1동' : kept === count ? count+'개 모두 포함' : kept+'개 포함 · '+(count-kept)+'개 제외';
+      rows.forEach(function (entry, i) {
+        var included = main ? same(entry.n,n) : !selection.exclude.some(function (v) { return same(v,entry.n); });
+        entry.row.hidden = main ? !included : i >= compact && !expanded;
+        entry.row.setAttribute('data-current',String(same(entry.n,n)));
+        entry.locate.setAttribute('aria-pressed',String(same(entry.n,n)));
+        entry.locate.hidden = main || !map || !point(entry.n);
+        entry.toggle.hidden = main;
+        entry.toggle.textContent = included ? '✓ 포함' : '제외';
+        entry.toggle.setAttribute('aria-pressed',String(included));
+        entry.choice.textContent = opts[i].label+' · '+opts[i].detail+(included?'':' · 제외');
+      });
+      items.setAttribute('data-expanded',String(expanded && !main));
+      jump.hidden = main || !expanded;
+      jump.value = n ? String(n) : '';
+      more.hidden = main || count <= compact;
+      more.setAttribute('aria-expanded',String(expanded));
+      more.textContent = expanded ? '목록 접기' : '나머지 '+(count-compact)+'개 보기';
+      reset.hidden = main || !selection.exclude.length;
+      tip.textContent = main ? (n ? '주소 지점을 기준으로 고른 대표 지붕입니다.' : '분석할 때 주소 기준으로 대표 1동을 정합니다.') :
+        (map?'‘위치’로 지붕을 확인하세요. ':'')+'‘포함’을 누르면 해당 지붕을 분석에서 뺍니다.';
+      drawMap(n,main,selection.exclude);
+    }
+    return function () {
+      // Editing unrelated conditions must not rebuild a long list or its map.
+      var selection = selected();
+      if (lastMain !== selection.main || lastExclude !== selection.exclude) draw();
+    };
+  }
 
   function validEmail(value, multiple) {
     var parts = String(value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -215,12 +433,23 @@
       var field = make(doc, 'div', 'pf-solbi-options-group');
       field.setAttribute('role', 'group');
       field.setAttribute('data-key', String(group.key));
-      var label = make(doc, 'div', 'pf-solbi-options-label', group.label || group.key);
+      var roofList = group.key === 'roofExclude' && multiple && options.length > 1 && (group.roofView || options.length > 5);
+      var label = make(doc, 'div', 'pf-solbi-options-label', roofList ? '지붕 선택' : group.label || group.key);
       label.id = uid + '-' + group.key;
       var picked = make(doc, 'span', 'pf-solbi-options-picked');
       label.appendChild(picked);
       field.setAttribute('aria-labelledby', label.id);
       field.appendChild(label);
+      if (roofList) {
+        var refreshRoofs = roofPicker(doc, field, group, picked, controls, function () { return state; },
+          function () { return {main:values.roofScope === 'main', exclude:values[group.key]}; },
+          function (next) { values[group.key] = next; edited[group.key] = true; say(''); });
+        hints.push(refreshRoofs);
+        drawers[group.key] = refreshRoofs;
+        fields.push({group:group, field:field});
+        box.appendChild(field);
+        return;
+      }
       // 사업성 설정 (input: 'amount'; owner, 2026-11-21: "설치비던 REC 등 중요한 세팅은 모두 물어봐야지"): one number field
       // with its unit. Empty means the default, shown as the placeholder; it follows the 설치 유형 or the module.
       if (group.input === 'amount') {
