@@ -49,7 +49,7 @@
     window.addEventListener('pf-site-cleared',siteChanged);
     window.addEventListener('pf-job-progress',e=>{
       const d=e.detail||{},path=String(d.path||'');
-      if(!d.jobId||path.startsWith('/api/llm/')||path==='/api/roof/form'||path==='/api/roof/assess')return;
+      if(!d.jobId||path.startsWith('/api/llm/')||path==='/api/roof/form'||path==='/api/roof/assess'||path==='/api/roof/outlines')return;
       if(window.currentAnalysisData!==viewData)siteChanged();
       if(!jobs.has(d.jobId)){jobs.set(d.jobId,view);while(jobs.size>100)jobs.delete(jobs.keys().next().value);}
       if(jobs.get(d.jobId)!==view)return;
