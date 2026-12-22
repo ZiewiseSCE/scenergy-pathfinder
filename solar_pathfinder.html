@@ -6,7 +6,7 @@
 <!-- 보안 정책: 외부 리소스 허용 -->
 <meta content="upgrade-insecure-requests" http-equiv="Content-Security-Policy"/>
 <title>SCEnergy 태양광 Pathfinder</title>
-<script src="assets/pathfinder/runtime-feedback.js?v=585540780d916479"></script>
+<script src="assets/pathfinder/runtime-feedback.js?v=78396a30241cee80"></script>
 <script src="assets/pathfinder/finance-preferences.js?v=3252ed3839f0294e"></script>
 <link href="/favicon.ico" rel="icon" type="image/x-icon"/>
 <link href="data:image/svg+xml,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;text y=%22.9em%22 font-size=%2290%22&gt;☀️&lt;/text&gt;&lt;/svg&gt;" rel="icon"/>
@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/pathfinder/tailwind.css?v=cf6e6e2387c32f36"/>
 <!-- Kakao Maps JS SDK: loaded dynamically via loadClientConfig() -->
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
-<script src="assets/pathfinder/turf-7.1.0.min.js?v=585540780d916479"></script>
+<script src="assets/pathfinder/turf-7.1.0.min.js?v=78396a30241cee80"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
         body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: 'Pretendard', sans-serif; }
@@ -781,22 +781,22 @@ select option{color:#0f172a;background:#ffffff;}
 #headerShadowBtn{background:rgba(245,158,11,.1);color:#f59e0b;border-color:rgba(245,158,11,.4);}
 #headerShadowBtn:hover{background:rgba(245,158,11,.25);}
 </style>
-</link><script src="assets/pathfinder/layout-core.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/layout-client.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/map-layers.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/device-registration.js?v=585540780d916479"></script><script src="assets/pathfinder/license-session.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/http-client.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/data-mode.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/roof-progress.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/check-wording.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/roof-outlines.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/scan-access.js?v=585540780d916479"></script>
+</link><script src="assets/pathfinder/layout-core.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/layout-client.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/map-layers.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/device-registration.js?v=78396a30241cee80"></script><script src="assets/pathfinder/license-session.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/http-client.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/data-mode.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/roof-progress.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/check-wording.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/roof-outlines.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/scan-access.js?v=78396a30241cee80"></script>
 <style>#panel-scan[hidden]{display:none!important}</style>
 <link rel="stylesheet" href="assets/pathfinder/workspace-nav.css?v=dc0dc0ab47d9f8ef">
-<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=585540780d916479"/>
-<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=585540780d916479"/>
-<link rel="stylesheet" href="assets/pathfinder/family-studio.css?v=585540780d916479"/>
-<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=585540780d916479"/>
+<link rel="stylesheet" href="assets/pathfinder/action-ui.css?v=78396a30241cee80"/>
+<link rel="stylesheet" href="assets/pathfinder/family-ui.css?v=78396a30241cee80"/>
+<link rel="stylesheet" href="assets/pathfinder/family-studio.css?v=78396a30241cee80"/>
+<link rel="stylesheet" href="assets/pathfinder/family-glass.css?v=78396a30241cee80"/>
 </head>
 <body class="bg-gray-100 pf-actions pf-studio pf-family">
 <!-- Public Access Key Modal -->
@@ -1128,6 +1128,7 @@ select option{color:#0f172a;background:#ffffff;}
 <h3 class="text-sm font-bold flex items-center gap-1 border-b border-slate-700 pb-2">📊 통합 분석 결과</h3>
 <div class="space-y-2 text-xs">
 <div class="flex justify-between"><span class="text-slate-400">주소:</span><span class="text-right break-words whitespace-normal" id="analysisAddress">-</span></div>
+<div id="roofParcelNotice" role="status" hidden style="background:#fff5d8;color:#624000;border:1px solid #cfaa4e;border-radius:8px;padding:9px 11px;font-size:13px;line-height:1.55"></div>
 <div class="flex justify-between"><span class="text-slate-400">수량:</span><span id="analysisCount">0 장</span></div>
 <p class="text-slate-300 leading-relaxed" id="analysisScopeNote">현재 선택한 경계의 배치 계산값입니다. 사업장 전체를 검토하려면 해당 건물·필지를 모두 선택하고 범위를 확인하세요.</p>
 <div class="flex justify-between"><span class="text-slate-400">용량(AC/DC):</span><span class="text-cyan-400 font-bold" id="analysisCapacity">0 kW</span></div>
@@ -5310,7 +5311,7 @@ window.searchAddress = async function(){
         shown=String(selected.properties?.addr||selected.properties?.jibun||'선택한 필지');
         note=(note?note+' ':'')+'검색한 주소('+point.address+')의 필지 경계를 찾지 못해 좌표 위치의 필지를 선택했습니다. 필지를 확인해 주세요.';
       }
-      await analyzeFeature(selected,true);
+      await analyzeFeature(selected,true,scanTarget==='land'?{}:{roofPoint:{lat,lng},roofPnu:point.pnu});
       progress.textContent='주소와 경계를 불러왔습니다. 지도에서 선택 영역을 확인하세요.';
     }else{
       progress.textContent='주소 이동 완료 · 확인된 경계가 없습니다. 수동 배치에서 설치 영역을 그려 주세요.';
@@ -5657,7 +5658,7 @@ async function scanBuildings(lat, lng, force=false, focus=null){
             return;
           }
           L.DomEvent.stopPropagation(e);
-          analyzeFeature(feature, true);
+          analyzeFeature(feature, true,scanTarget==='land'?{}:{roofPoint:e.latlng});
         });
       }
     }).addTo(selectableGroup);
@@ -5711,6 +5712,7 @@ function applyCalibrationToFC(fc){
   if(currentAnalysisFeature?.geometry && window.PFMainLayout){
     const prepared=PFMainLayout.input(currentAnalysisFeature.geometry);
     out.features=prepared.blocked?[]:PFLayout.filterContained(currentAnalysisFeature.geometry,prepared.panelSpec,out.features,turf,prepared.keepouts);
+    if(prepared.parcelBoundary)out.features=PFLayout.parcelPanels(prepared.parcelBoundary,out.features,turf);
   }
   return out;
 }
@@ -5805,6 +5807,10 @@ function _spDrawExclusionZones(zones){
 
 function getFeatureId(feature){
   const props = feature?.properties || {};
+  // A directly clicked map feature keeps its selection key when the server
+  // resolves it to a more precise outline. Never use the lot as a roof ID.
+  const selectedKey=window.PFRoofOutlines?.boundaryOf?.(feature?.geometry)?.selectionKey;
+  if(selectedKey)return selectedKey;
   // A parcel (PNU) can contain several buildings. Identify the actual footprint.
   if(feature?.geometry)return `geometry:${PFRoofPlan.geometryKey(feature.geometry)}`;
   if(props.pnu) return `pnu:${props.pnu}`;
@@ -5944,6 +5950,18 @@ window.drawPanels = function(geo){
 function updateResultCardBasics(addr, panelCount){
   const rc = el("resultCard");
   if(rc) rc.classList.remove("hidden");
+  const notice=el('roofParcelNotice');
+  if(notice){
+    const cuts=Array.from(selectedFeatures.values(),v=>window.PFRoofOutlines?.boundaryOf?.(v.feature?.geometry)).filter(lot=>lot?.limited);
+    notice.hidden=!cuts.length;
+    notice.textContent=cuts.length?(cuts.length===1?
+      '지적 경계 적용 · 지붕 '+cuts[0].fullM2.toLocaleString('ko-KR',{maximumFractionDigits:1})+'㎡ 중 필지 안 '+cuts[0].areaM2.toLocaleString('ko-KR',{maximumFractionDigits:1})+'㎡만 배치 대상으로 계산했습니다.':
+      '지적 경계 적용 · 지붕 '+cuts.length+'개에서 선택 필지를 벗어난 부분을 제외했습니다.'):'';
+    if(Array.from(selectedFeatures.values()).some(v=>window.PFMainLayout?.provisional?.(v.feature?.geometry))){
+      notice.hidden=false;
+      notice.textContent+=(notice.textContent?' ':'')+'영상과 구조 정보가 부족한 지붕은 평지붕 기본값으로 표시했습니다. 다시 분석하거나 지붕 형태를 직접 선택하세요.';
+    }
+  }
 
   if(el("analysisAddress")) el("analysisAddress").innerText = safeText(addr);
   if(el("analysisCount")) el("analysisCount").innerText = `${panelCount} 장`;
@@ -7021,6 +7039,22 @@ async function analyzeFeatureSelection(feature, focusTab, options, epoch){
   });
   let baseFC;
   try {
+    if(scanTarget!=='land'&&window.PFDataMode?.get()!=='stored'&&window.PFRoofOutlines?.ensure){
+      const lot=await window.PFRoofOutlines.ensure(feature,{point:options.roofPoint,pnu:options.roofPnu,
+        base:window.BACKEND_URL,send:window.fetch.bind(window),turf:window.turf});
+      if(epoch!==featureAnalysisEpoch||currentAnalysisFeature!==feature){progress?.close();return;}
+      if(lot){
+        if(lot.outline){
+          lot.selectionKey=featureId;
+          feature={...feature,geometry:lot.outline};
+          currentAnalysisFeature=window.currentAnalysisFeature=feature;
+          currentAnalysisData.parcel_geojson.geometry=feature.geometry;
+        }
+        currentAnalysisData.pnu=lot.pnu;
+        currentAnalysisData.parcel_geojson.properties.pnu=lot.pnu;
+        if(lot.address)currentAnalysisData.address=lot.address;
+      }
+    }
     baseFC = await PFMainLayout.buildAsync(feature.geometry,progress);
   } catch(error) {
     if(error.name!=="AbortError"&&epoch===featureAnalysisEpoch&&currentAnalysisFeature===feature){
@@ -7030,7 +7064,7 @@ async function analyzeFeatureSelection(feature, focusTab, options, epoch){
     return;
   }
   try {
-    await applyFeatureSelection(feature,featureId,addr,baseFC,options,epoch,progress);
+    await applyFeatureSelection(feature,featureId,currentAnalysisData.address||addr,baseFC,options,epoch,progress);
   } finally { progress?.finish(); }
 }
 async function applyFeatureSelection(feature,featureId,addr,baseFC,options,epoch,progress){
@@ -7052,6 +7086,14 @@ async function applyFeatureSelection(feature,featureId,addr,baseFC,options,epoch
     const c = L.geoJSON(feature).getBounds().getCenter();
     currentAnalysisData.lat = c.lat;
     currentAnalysisData.lng = c.lng;
+    const lot=window.PFRoofOutlines?.boundaryOf?.(feature.geometry);
+    if(lot?.limited&&lot.anchor&&!turf.booleanPointInPolygon([c.lng,c.lat],lot.geometry)){
+      const pt=options.roofPoint;
+      const xy=pt&&[pt.lng,pt.lat];
+      const anchor=xy&&turf.booleanPointInPolygon(xy,lot.geometry)&&turf.booleanPointInPolygon(xy,feature.geometry)?xy:lot.anchor;
+      currentAnalysisData.lng=anchor[0];
+      currentAnalysisData.lat=anchor[1];
+    }
   }catch(e){
     try{
       const c2 = map.getCenter();
@@ -7113,7 +7155,8 @@ try{
   if(!options.storedParcel && FEATURE_LEVEL >= 5){
     try{
       const center = turf.center(feature).geometry.coordinates;
-      fetchAIData(center[1], center[0], addr);
+      const bounded=window.PFRoofOutlines?.boundaryOf?.(feature.geometry)?.limited;
+      fetchAIData(bounded?currentAnalysisData.lat:center[1], bounded?currentAnalysisData.lng:center[0], addr);
     }catch(e){
       fetchAIData(null, null, addr);
     }
@@ -7152,6 +7195,8 @@ function getTotalPanelCount(){
 function _spSelectedAreaM2(){
   let total=0,known=false;
   for(const v of selectedFeatures.values()){
+    const lot=window.PFRoofOutlines?.boundaryOf?.(v?.feature?.geometry);
+    if(lot?.limited){total+=lot.areaM2;known=true;continue;}
     const g=v?.feature?.geometry,polygons=g?.type==='Polygon'?[g.coordinates]:g?.type==='MultiPolygon'?g.coordinates:[];
     for(const coordinates of polygons){try{const a=polygonAreaM2({type:'Polygon',coordinates});if(a>0){total+=a;known=true;}}catch(_e){}}
   }
@@ -10033,6 +10078,12 @@ async function _spBuildAutoLayoutCaptureForReport(reportAddress){
     // Snapshot the same effective settings used by the automatic layout before
     // awaiting the map background. This is a capture, not a saved revision.
     var captureGeometry = parcel?.geometry || parcel;
+    var roofLots = new Map(), provisionalRoof = false;
+    window.selectedFeatures?.forEach?.(v=>{
+      const lot=window.PFRoofOutlines?.boundaryOf?.(v?.feature?.geometry);
+      if(lot?.limited)roofLots.set(lot.pnu,lot.geometry);
+      if(window.PFMainLayout?.provisional?.(v?.feature?.geometry))provisionalRoof=true;
+    });
     var captureSpec = structuredClone(captureGeometry ? window.PFMainLayout.input(captureGeometry).panelSpec : window.PFMainLayout.spec());
     var captureRoofPlan = captureGeometry ? window.PFRoofPlanner?.serialized(captureGeometry) : null;
     var captureRoofSettings = captureRoofPlan ? structuredClone(captureRoofPlan.settings) : null;
@@ -10082,12 +10133,14 @@ async function _spBuildAutoLayoutCaptureForReport(reportAddress){
         PFPanelVisuals.drawPanel(ctx, f.geometry.coordinates[0].map(function(c){return xy(c[0],c[1]);}));
       });
     }
+    roofLots.forEach(lot=>_spDrawGeoPath(ctx,lot,xy,null,'#ffd059',2.2));
     // Same look as on the main map: translucent red with an outline.
     captureZones.forEach(function(zone){ _spDrawGeoPath(ctx, zone, xy, "rgba(239,68,68,0.32)", "rgba(220,38,38,0.95)", 1.6); });
     var zoneNote = captureZones.length ? ' · 빨강: 설치 제외 ' + captureZones.length + '곳' : '';
-    ctx.fillStyle='rgba(15,23,42,.85)';ctx.fillRect(12,12,captureZones.length ? 490 : 360,30);
+    ctx.fillStyle='rgba(15,23,42,.85)';ctx.fillRect(12,12,roofLots.size ? 525 : captureZones.length ? 490 : 360,30);
     ctx.fillStyle='#ffffff';ctx.font='600 13px system-ui, sans-serif';
-    ctx.fillText((bg ? ('위성영상 · '+(bg.cadastral ? '지적 경계' : '지적 경계 미확인')+' · 청록선: 선택 경계') : '지도 미확보 · 좌표 배치 참고도') + zoneNote,22,32);
+    ctx.fillText((roofLots.size ? (bg?'위성영상':'좌표 배치 참고도')+' · 청록선은 지붕, 노란선은 선택 필지 경계' :
+      bg ? ('위성영상 · '+(bg.cadastral ? '지적 경계' : '지적 경계 미확인')+' · 청록선: 선택 경계') : '지도 미확보 · 좌표 배치 참고도') + zoneNote,22,32);
     ctx.fillStyle='rgba(15,23,42,.85)';ctx.fillRect(W-62,12,48,66);
     ctx.fillStyle='#ffffff';ctx.font='700 15px system-ui, sans-serif';ctx.fillText('N',W-43,33);
     ctx.beginPath();ctx.moveTo(W-38,42);ctx.lineTo(W-48,65);ctx.lineTo(W-28,65);ctx.closePath();ctx.fill();
@@ -10119,10 +10172,10 @@ async function _spBuildAutoLayoutCaptureForReport(reportAddress){
     ctx.fillStyle = "#153c45";
     ctx.font = "700 16px system-ui, sans-serif";
     var mode = cad.mode || (typeof window.PFScanMode === "function" ? window.PFScanMode() : "roof");
-    ctx.fillText("SC ENERGY · " + (mode === "land" ? "토지" : "지붕") + " 패널 배치",20,H+28);
+    ctx.fillText("SC ENERGY · " + (mode === "land" ? "토지" : roofLots.size ? "선택 필지 내 지붕" : "지붕") + " 패널 배치",20,H+28);
     ctx.font = "13px system-ui, sans-serif";
     ctx.fillStyle = "#475569";
-    ctx.fillText(Math.round(panelCount).toLocaleString() + "장   /   " + capKw.toLocaleString(undefined,{maximumFractionDigits:3}) + " kW DC   /   " + (areaM2 > 0 ? areaM2.toLocaleString(undefined,{maximumFractionDigits:1}) + " ㎡" : "면적 미확인"),20,H+53);
+    ctx.fillText(Math.round(panelCount).toLocaleString() + "장   /   " + capKw.toLocaleString(undefined,{maximumFractionDigits:3}) + " kW DC   /   " + (areaM2 > 0 ? areaM2.toLocaleString(undefined,{maximumFractionDigits:1}) + " ㎡" : "면적 미확인")+(provisionalRoof?'   /   형태 미확인 지붕은 평지붕 기본값 적용':''),20,H+53,W-40);
     if(spacingNote){
       ctx.textAlign='right';ctx.fillStyle='#173549';
       ctx.fillText(spacingNote,W-20,H+28,W-325);
@@ -17871,7 +17924,7 @@ if(_prevSwitchTab3d){
 })();
 </script>
 <!-- ── 그림자 시뮬레이션 모듈 ── -->
-<script src="assets/pathfinder/shadow-base.js?v=585540780d916479"></script>
+<script src="assets/pathfinder/shadow-base.js?v=78396a30241cee80"></script>
 <script>
 (function(){
 "use strict";
@@ -18041,8 +18094,8 @@ if(typeof _origRenderAiFinal==='function'){
 })();
 </script>
 <!-- [신규 2026-04-30] AI 비서 채팅 모듈 — 헤더 옆 💬 AI 비서 버튼 + 우측 슬라이드 패널 자동 주입 -->
-<script src="assets/pathfinder/solbi-context.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/solbi-chat-cancel.js?v=585540780d916479"></script><script src="assets/pathfinder/solbi-notifications.js?v=585540780d916479"></script><script src="ai_assistant.js?v=ac74e23646058447"></script>
+<script src="assets/pathfinder/solbi-context.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/solbi-chat-cancel.js?v=78396a30241cee80"></script><script src="assets/pathfinder/solbi-notifications.js?v=78396a30241cee80"></script><script src="ai_assistant.js?v=ac74e23646058447"></script>
 <!-- [Phase 6.x] 모바일 솔비 진입 버튼 — 비서 아이콘 옆 자동 주입 -->
 <script>
 (function injectMobileSolbiBtn() {
@@ -18127,13 +18180,13 @@ if(typeof _origRenderAiFinal==='function'){
 })();
 </script>
 
-<script src="assets/pathfinder/orientation.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/roof-plan.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/roof-planner.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/panel-visuals.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/main-layout.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/site-review.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/shadow-runtime.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/scene-lifecycle.js?v=585540780d916479"></script>
-<script src="assets/pathfinder/solbi-guide.js?v=585540780d916479"></script></body>
+<script src="assets/pathfinder/orientation.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/roof-plan.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/roof-planner.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/panel-visuals.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/main-layout.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/site-review.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/shadow-runtime.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/scene-lifecycle.js?v=78396a30241cee80"></script>
+<script src="assets/pathfinder/solbi-guide.js?v=78396a30241cee80"></script></body>
 </html>

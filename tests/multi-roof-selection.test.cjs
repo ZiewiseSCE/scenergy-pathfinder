@@ -37,6 +37,26 @@ function setup(){
   vm.runInContext(html.slice(html.indexOf('var _spModuleRenderer='),html.indexOf('function getFeatureId(')),preview);
   const rendered=preview.renderPanelsFC({features:[]});assert.equal(pane.style.pointerEvents,'none');assert.equal(rendered.interactive,false);assert.equal(rendered.renderer.pane,'pfModulePreview','Panel texture canvas must not intercept roof clicks');
   const a=roof(127,'A'),b=roof(127.001,'B'),c=roof(127.002,'C');
+  {
+    const ui=setup(),v=ui.ctx;
+    ui.multi();
+    v.BACKEND_URL='https://qa.test';
+    v.PFRoofOutlines=require('../assets/pathfinder/roof-outlines.js');
+    const load=v.fetch,fixed=roof(127.000005,'corrected'),pnu='1'.repeat(19);
+    const lot=v.turf.bboxPolygon([126.9999,36.9999,127.0006,37.0006]).geometry;
+    v.fetch=async(url,opt)=>url.endsWith('/api/roof/outlines')?
+      {ok:true,status:200,json:async()=>({ok:true,pnu,parcelGeometry:lot,parcelAddress:'필지 1',corrections:[{index:0,geometry:fixed.geometry}]})}:load(url,opt);
+    const original=v.getFeatureId(a);
+    await v.analyzeFeature(a,true,{roofPoint:{lat:37.0001,lng:127.0002}});
+    assert.equal(v.currentAnalysisData.pnu,pnu);
+    assert.equal(v.currentAnalysisData.address,'필지 1');
+    assert.equal(v.currentAnalysisData.parcel_geojson.geometry,fixed.geometry);
+    assert.equal(v.getFeatureId(v.currentAnalysisFeature),original);
+    assert(v.selectedFeatures.has(original));
+    assert.notDeepEqual(a.geometry,fixed.geometry);
+    await v.analyzeFeature(a,true,{roofPoint:{lat:37.0001,lng:127.0002}});
+    assert.equal(v.selectedFeatures.size,0,'a corrected roof can be deselected with its original map outline');
+  }
   // The map must announce the wait before the API resolves, and no interim
   // modules may reach the selected layers, finance or the saved document.
   const ui=setup(),events=[],read=deferred(),load=ui.ctx.fetch;

@@ -214,6 +214,22 @@
       return turf[operation](turf.featureCollection(features.map(f=>turf.truncate(f,{precision:9,coordinates:2}))));
     }
   }
+  // Keep the actual roof as the frame for alignment, ridge, pitch and eave clearance.
+  // Intersect only its packing field. A cadastral cut must never become a new ridge.
+  function parcelField(field,limit,turf){
+    const lot=turf.feature(geometry(limit));
+    if(!turf.booleanValid(lot)||turf.kinks(lot).features.length)throw new Error('선택 필지의 지적 경계를 확인하세요.');
+    const f=turf.feature(field);
+    // Preserve existing coordinates and row ordering on a fully covered field.
+    if(!clip('difference',[f,lot],turf))return field;
+    // Leave a centimetre at a cut to avoid rounding across the line in a printed plan.
+    // No parcel holes or islands may be lost by buffering, so intersect the original too.
+    const clipped=clip('intersect',[f,lot],turf);
+    if(!clipped)return null;
+    const inner=turf.buffer(lot,-.01,{units:'meters',steps:8});
+    if(!inner)return null;
+    return clip('intersect',[clipped,inner],turf)?.geometry||null;
+  }
   function prepare(g,p,turf,keepouts=[]){
     g=geometry(g);if(!turf||!turf.booleanValid)throw new Error('배치 계산 라이브러리 로딩 실패');
     let f=turf.feature(g);if(!turf.booleanValid(f)||turf.kinks(f).features.length)throw new Error('교차하거나 유효하지 않은 경계입니다.');
@@ -492,6 +508,10 @@
         const kept=[];for(const rings of sources){const drawn=p.marginSide==='north'?northStrip(rings,p.edgePct,turf):edgeInset(rings,p.edgePct,turf);edgeInsetM.push(drawn.insetM);kept.push(...drawn.parts);}
         field={type:'MultiPolygon',coordinates:kept};
       }
+      if(input.parcelBoundary!=null){
+        field=parcelField(field,input.parcelBoundary,turf);
+        if(!field)return empty('empty','선택 필지 안에 모듈을 온전히 놓을 지붕 면적이 없습니다.');
+      }
       const parts=prepare(field,p,turf,input.keepouts);
       if(!parts.length)return empty('empty','경계·설치 제외 영역을 빼면 패널을 놓을 수 있는 영역이 없습니다.');
       // Validate components before assigning usable fragments to their original roof.
@@ -714,6 +734,8 @@
       // Overlapping component polygons are invalid for a MultiPolygon (booleanValid
       // is not a full union validator). Reject a union that changes total area.
       if(parts.length>1){const fs=parts.map(c=>turf.polygon(c)),area=fs.reduce((s,f)=>s+turf.area(f),0),u=clip('union',fs,turf);if(u&&Math.abs(area-turf.area(u))>Math.max(.001,area*1e-8))return empty('invalid','영역끼리 겹칩니다. 경계를 수정하세요.');}
+      if(input.parcelBoundary!=null&&panels.length&&!withinParcel(input.parcelBoundary,panels,turf))
+        return empty('invalid','선택 필지의 경계를 벗어난 모듈이 있어 배치를 확정하지 않았습니다.');
       // A limit is not "nothing fits": zero panels are returned so callers stay correct, with a reason the user can act on.
       if(limited)return {...empty('budget_exceeded',(limited==='panels'?'패널 '+thousands(maxPanels)+'장 한도를 넘는 넓은 부지입니다.':'계산 한도(위치 '+thousands(budget)+'곳 확인)에 도달해 배치를 끝내지 못했습니다.')+' 패널을 놓을 자리가 없는 것은 아닙니다. 부지를 나누어 배치하거나 이격 여유율을 높여 주세요.'),limit:limited,tested};
       panels.forEach((p,i)=>p.properties.panelIndex=i);
@@ -727,9 +749,17 @@
   function canPlace(g,p,panel,existing,turf,keepouts=[]){try{p=spec(p);const parts=prepare(g,p,turf,keepouts),co=panel.geometry.coordinates[0].slice(0,4);
     return parts.some(r=>{const pr=projection(r,'south'),rect=co.map(pr.forward);return inside(pr.rings,inset(rect))&&!(existing||[]).some(e=>overlaps(rect,e.geometry.coordinates[0].slice(0,4).map(pr.forward)));});
   }catch(_){return false;}}
+  function parcelPanels(g,panels,turf){
+    const lots=prepare(g,{setbackM:0},turf).map(r=>projection(r,'south'));
+    return panels.filter(panel=>{
+      const ring=panel?.geometry?.coordinates?.[0];
+      return panel?.geometry?.type==='Polygon'&&ring?.length===5&&lots.some(pr=>inside(pr.rings,ring.slice(0,4).map(pr.forward)));
+    });
+  }
+  function withinParcel(g,panels,turf){return parcelPanels(g,panels,turf).length===panels.length;}
   function filterContained(g,p,panels,turf,keepouts=[]){const parts=prepare(g,spec(p),turf,keepouts).map(r=>projection(r,'south'));return panels.filter(panel=>parts.some(pr=>inside(pr.rings,inset(panel.geometry.coordinates[0].slice(0,4).map(pr.forward)))));}
   // MARGIN_DEFAULT: the roof default rate, for a page published before 2026-11-30 (it read one default for both modes)
   return {VERSION,ENGINE,MARGIN_DEFAULTS,marginDefault,MARGIN_DEFAULT:MARGIN_DEFAULTS.roof.pct,MARGIN_MAX,SUN_ALTITUDE_DEG,CLAMP_GAP_M,ZONE_MAX,ZONE_VERTEX_MAX,ZONE_MIN_AREA_M2,PATH_WIDTH_MIN,PATH_WIDTH_MAX,PATH_WIDTH_DEFAULT,
     ROOF_FORMS,ROOF_PITCH_DEFAULT,ROOF_PITCH_MAX,NORTH_EXTRA_PCT,POST_BASE_M,FLUSH_POST_M,POST_STEP_M,POST_CHECK_M,SHADE_ANGLE_DEG,ROOF_MOUNTS,FLUSH_AISLE_M,shadeGap,postSpan,postHeight,roofForm,frameAt,clipHalf,areaOf,farCut,roofText,
-    number,spec,marginGaps,withMargin,edgeInset,northStrip,latticeShare,gapText,spans,bandTables,alignTables,bandFill,trimStubs,STUB_SHARE,geometry,zoneFromStroke,validZone,panelAt,calculate,canPlace,filterContained,inside,overlaps};
+    number,spec,marginGaps,withMargin,edgeInset,northStrip,latticeShare,gapText,spans,bandTables,alignTables,bandFill,trimStubs,STUB_SHARE,geometry,zoneFromStroke,validZone,panelAt,calculate,canPlace,filterContained,parcelPanels,withinParcel,inside,overlaps};
 });

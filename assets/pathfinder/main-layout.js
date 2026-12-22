@@ -17,15 +17,31 @@
     return {roofForm:PFLayout.ROOF_FORMS.includes(form)?form:'auto',...(pitch!==''?{roofPitchDeg:pitch}:{}),roofMount:PFLayout.ROOF_MOUNTS.includes(mount)?mount:'tables'};}
   function marginSpec(){const m=mode();return PFLayout.withMargin({...base(m),marginPct:val('layoutMarginPct',PFLayout.marginDefault(m).pct),...roofChoice(m)},m);}
   const readings=PFRoofPlan.createFormReader();
-  function readForms(g,base){
-    return readings.read(g,shape=>PFRoofPlan.requestForms(shape,base,fetch));
+  // Show a provisional layout for a roof with no imagery or structure data,
+  // but never keep that fallback as a completed reading on the next click.
+  const temporary=new Map();
+  const keyOf=g=>PFRoofPlan.geometryKey(g?.type==='Feature'?g.geometry:g);
+  function provisional(g){return mode()==='roof'&&roofChoice('roof').roofForm==='auto'&&temporary.has(keyOf(g));}
+  async function readForms(g,base){
+    const key=keyOf(g);
+    const forms=await readings.read(g,async shape=>{
+      const rows=await PFRoofPlan.requestForms(shape,base,fetch);
+      if(rows.some(r=>String(r?.formBasis||'').includes('평지붕 기본값'))){
+        if(rows.some(r=>!['flat','gable'].includes(r?.form)))throw Error('지붕 형태 미확인');
+        temporary.set(key,rows.map(({form,ridge,pitchDeg})=>({form,ridge,pitchDeg})));
+        return [];
+      }
+      temporary.delete(key);
+      return rows;
+    });
+    return temporary.get(key)||forms;
   }
   async function ensureForms(geometry){
     if(mode()==='land'||!geometry||!PFRoofPlan.needsReading(roofChoice('roof')))return;
     const base=window.BACKEND_URL||(typeof BACKEND_URL!=='undefined'?BACKEND_URL:'');
     await readForms(geometry,base);
   }
-  function roofFormsOf(geometry){return mode()==='land'?undefined:readings.peek(geometry);}
+  function roofFormsOf(geometry){return mode()==='land'?undefined:readings.peek(geometry)||temporary.get(keyOf(geometry));}
   // A design saved before 이격 여유율 keeps its explicit gaps until the user changes a layout parameter.
   let legacy=null;
   const layoutInputs=()=>JSON.stringify(['modWidth','modHeight','installAngle','arrayStackRows','moduleOrient','layoutMarginPct','layoutRoofForm','layoutRoofPitch','layoutRoofMount'].map(id=>{const value=val(id,null);return value===null?null:String(value);}));
@@ -35,7 +51,22 @@
   // Zones the user drew in the editor (not the edge/walkway zones a roof scan derives).
   function exclusionZones(doc=cad().layoutDocument){return doc?(doc.roofPlan?.customKeepouts||doc.keepouts||[]).filter(zone=>zone&&['Polygon','MultiPolygon'].includes(zone.type)):[];}
   function drawZones(){const draw=typeof _spDrawExclusionZones==='function'?_spDrawExclusionZones:window._spDrawExclusionZones;if(typeof draw!=='function')return;try{draw(exclusionZones());}catch(error){console.warn('exclusion zones',error);}}
-  function input(geometry){const doc=cad().layoutDocument,same=doc&&PFRoofPlan.geometryKey(doc.geometry)===PFRoofPlan.geometryKey(geometry),keepouts=same?(doc.roofPlan?.customKeepouts||doc.keepouts||[]):[];const prepared=window.PFRoofPlanner?.prepareInput(geometry,spec(),keepouts)||{geometry,panelSpec:spec(),keepouts};const forms=roofFormsOf(geometry);return forms&&!prepared.blocked&&prepared.arrayPacking!=='rectangular'?{...prepared,roofForms:forms}:prepared;}
+  function parcelOf(geometry){
+    const api=window.PFRoofOutlines;
+    if(!api?.boundaryOf||mode()!=='roof')return;
+    const direct=api.boundaryOf(geometry);
+    if(direct)return direct;
+    // A saved geometry has been cloned. Reuse only the current selection's own proof.
+    const current=window.currentAnalysisFeature?.geometry;
+    if(current&&PFRoofPlan.geometryKey(current)===PFRoofPlan.geometryKey(geometry))return api.boundaryOf(current);
+  }
+  function input(geometry){
+    const doc=cad().layoutDocument,same=doc&&PFRoofPlan.geometryKey(doc.geometry)===PFRoofPlan.geometryKey(geometry),keepouts=same?(doc.roofPlan?.customKeepouts||doc.keepouts||[]):[];
+    const prepared=window.PFRoofPlanner?.prepareInput(geometry,spec(),keepouts)||{geometry,panelSpec:spec(),keepouts};
+    const forms=roofFormsOf(geometry),lot=parcelOf(geometry);
+    return {...prepared,...(forms&&!prepared.blocked&&prepared.arrayPacking!=='rectangular'?{roofForms:forms}:{}),
+      ...(lot?.limited?{parcelBoundary:lot.geometry}:{})};
+  }
   function blocked(reason){return {type:'FeatureCollection',features:[],status:'assessment_required',reason,capacityKw:null,contractVersion:PFLayout.VERSION,engineVersion:PFLayout.ENGINE};}
   function build(geometry){const i=input(geometry);return i.blocked?blocked(i.reason):PFLayout.calculate(i,window.turf);}
   function startProgress(geometry,{saved=false,retry}={}){
@@ -71,6 +102,11 @@
   function serverText(result){return result?.message||result?.msg||(result?.error==='invalid_layout'?'배치 자료 확인 실패: '+(LAYOUT_FIELDS[result.field]||result.field||'형식'):result?.error==='internal_error'?'서버 처리 중 오류가 발생했습니다. 잠시 후 다시 열어 주세요.':result?.error);}
   function apply(doc,entry){const matches=entry.identity===identity();if(!matches)return false;if(!doc||doc.contractVersion!==PFLayout.VERSION||doc.layoutId!==entry.session.layoutId||doc.projectId!==entry.session.projectId||!Number.isInteger(doc.revision)||doc.revision<entry.session.revision||!Array.isArray(doc.panelInstances))return false;
     const p=PFLayout.spec(doc.panelSpec);if(doc.panelCount!==doc.panelInstances.length||Math.abs(doc.capacityKw-doc.panelInstances.length*p.powerW/1000)>1e-6)return false;
+    const lot=parcelOf(window.currentAnalysisFeature?.geometry);
+    if(lot&&!PFLayout.withinParcel(lot.geometry,doc.panelInstances,window.turf)){
+      notify('저장 설계가 선택 필지를 벗어나 자동 적용하지 않았습니다. 기존 저장본은 유지됩니다.');
+      return false;
+    }
     entry.session.revision=doc.revision;entry.session.data=doc;lastSession=entry;
     const c=cad();c._layoutSiteIdentity=entry.identity;c.layoutDocument=structuredClone(doc);c.layoutId=doc.layoutId;c.layoutRevision=doc.revision;c.projectId=doc.projectId;
     c.address=doc.address||c.address;c.lat=doc.lat??c.lat;c.lng=doc.lng??c.lng;c.mode=doc.mode||c.mode;
@@ -167,6 +203,8 @@
   }
   async function loadSaved(){const site=identity(),base=window.BACKEND_URL||(typeof BACKEND_URL!=='undefined'?BACKEND_URL:'');try{const response=await fetch(base+'/api/layout/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids()),signal:AbortSignal.timeout(6000)});if(!response.ok)return false;const session=await response.json();if(session.data&&site===identity())return apply(session.data,{identity:site,session,base});}catch(error){notify('저장 설계를 확인하지 못했습니다. 상세 편집을 다시 열어 확인하세요.');}return false;}
   async function persist(geometry,panels,p,source='3d-editor'){
+    const lot=parcelOf(window.currentAnalysisFeature?.geometry);
+    if(lot&&!PFLayout.withinParcel(lot.geometry,panels,window.turf))throw new Error('선택 필지를 벗어난 모듈이 있습니다. 지적 경계 안으로 옮겨 주세요.');
     const site=identity(),base=window.BACKEND_URL||(typeof BACKEND_URL!=='undefined'?BACKEND_URL:'');let entry=lastSession;
     if(!entry||entry.identity!==site){const r=await fetch(base+'/api/layout/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids()),signal:AbortSignal.timeout(15000)});const session=await r.json();if(!r.ok||!session.ok)throw new Error(serverText(session)||'설계 연결 실패');entry={session,identity:site,base};}
     if(site!==identity())throw new Error('분석 현장이 변경되었습니다.');
@@ -181,6 +219,6 @@
     if(!r.ok||!result.ok)throw new Error(serverText(result)||'저장 실패');apply(result.data,entry);return result.data;
   }
   async function saveReview(inputs,revision){const entry=lastSession,doc=cad().layoutDocument;if(!entry||entry.identity!==identity()||!doc||doc.revision!==revision)throw new Error('설계가 변경되었습니다. 다시 확인하세요.');const r=await fetch(entry.base+'/api/layouts/'+doc.layoutId+'/site-review',{method:'POST',headers:{'Content-Type':'application/json','X-Layout-Token':entry.session.ticket},body:JSON.stringify({revision,inputs})});const result=await r.json();if(!r.ok||!result.ok)throw new Error(r.status===409?'다른 창에서 수정되었습니다. 저장 설계를 다시 여세요.':'입력값을 확인하세요: '+(result.field||result.error));if(!apply(result.data,entry))throw new Error('현장이 변경되었습니다. 원래 현장에서 저장 설계를 다시 여세요.');return result.data;}
-  window.PFMainLayout={spec,marginSpec,mode,exclusionZones,input,build,buildAsync,startProgress,open,refresh,prepareReport,identity,persist,saveReview,loadSaved,ensureForms,roofFormsOf,cancel:()=>{calculationSerial++;worker.cancel();window.PFRoofProgress?.clear();}};
+  window.PFMainLayout={spec,marginSpec,mode,exclusionZones,input,build,buildAsync,startProgress,open,refresh,prepareReport,identity,persist,saveReview,loadSaved,ensureForms,roofFormsOf,provisional,cancel:()=>{calculationSerial++;worker.cancel();window.PFRoofProgress?.clear();}};
   window.openRoofLayoutTool=open;
 })();
